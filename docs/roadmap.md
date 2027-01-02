@@ -422,6 +422,15 @@ Found while 0.6.5 was made:
 - The Network List Manager says that the phone is on the internet, and keeps the name "Identifying..." for its network. It also lists the loopback interface, which Windows does not.
 - GDI draws with the scale of a world transform and the extents of a map mode only for text, so some metafiles are not drawn right ([#1436](https://github.com/everettjf/PocketNT/issues/1436), [#1437](https://github.com/everettjf/PocketNT/issues/1437)).
 - With a Chinese Windows, UltraISO shows its texts in the wrong characters ([#1453](https://github.com/everettjf/PocketNT/issues/1453)).
+- TongdaXin with a Chinese Windows drew its texts in the wrong characters ([#1588](https://github.com/everettjf/PocketNT/issues/1588), [#1599](https://github.com/everettjf/PocketNT/issues/1599)): Western fonts are read in the system's code page now. To be seen in the program itself, whose
+  installer also leaves no shortcut on the desktop.
+- Sound and video codecs of Windows were not listed, as `win.ini` and `system.ini` were not led to the registry: Feeding Frenzy had no music. Repaired, to be heard in the game.
+- A write of no bytes could fail ([#1595](https://github.com/everettjf/PocketNT/issues/1595)): repaired; whether VS Code's Settings Sync works with it is not known yet.
+- QQ's video calls stay black on both sides, though the camera runs and gives pictures ([#980](https://github.com/everettjf/PocketNT/issues/980)).
+- *Open with > Always* keeps the picture that a type of file had, also where it had none, so documents of WPS look like unknown files ([#1599](https://github.com/everettjf/PocketNT/issues/1599)).
+- Firefox's hardware decoding shifts the colors of the whole window on an Adreno 810 ([#1597](https://github.com/everettjf/PocketNT/issues/1597)). Some 3D objects of a Steam game are drawn wrong ([#1572](https://github.com/everettjf/PocketNT/issues/1572)).
+- A program that asks for the list of printers where there are none gets an error instead of an empty list ([#1583](https://github.com/everettjf/PocketNT/issues/1583)).
+- Arke, a file manager, was said to work no more. It opens on both phones with 0.6.5 and with what comes, and is in the comparison of versions now; the phone and a log of whoever saw it are missing.
 - Firefox for x64 on Linux: its child processes use up their stack ([#1449](https://github.com/everettjf/PocketNT/issues/1449)).
 - The first encrypted connection fails in about one of five cases when it is made within the first seconds of Windows: the service that keeps keys (KeyIso) has not started yet.
   Programs that start with Windows may say that they are offline. On Windows the one who asks waits for the service.
@@ -562,6 +571,8 @@ Goal: enough programs, well enough tested, to rely on.
   They would also bring Windows' own Start menu and taskbar, which are XAML programs in such packages; until then
   PocketNT has its own. XAML talks to the compositor in an undocumented protocol, and the packages need
   identity, a state repository and activation, so this is a project of its own.
+
+- **HarmonyOS** as a further host ([#1600](https://github.com/everettjf/PocketNT/pull/1600)): not decided. It is one pull request of 45,000 lines, with a driver for Direct3D 12 in it.
 
 ## Known limits
 
