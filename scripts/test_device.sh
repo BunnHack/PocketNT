@@ -245,6 +245,7 @@ if command -v zig >/dev/null; then
     guest gl_late -lgdi32 -luser32
     guest gl_cache -lopengl32 -lgdi32 -luser32
     guest vk_draw
+    guest v4options -lws2_32
     guest iconicbitmap -ldwmapi -lgdi32 -luser32
     guest workgroup -lnetapi32
     guest sectiontail
