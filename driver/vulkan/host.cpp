@@ -545,7 +545,8 @@ T& said(T& r) {
     return r;
 }
 VkResult& said(VkResult& r) {
-    if (r < 0 && g_say) fprintf(stderr, "[vulkan] %s: %d\n", kNames[size_t(t_call)], int(r));
+    static std::atomic<bool> lost{false};  // a lost device is always said, once
+    if (r < 0 && (g_say || (r == VK_ERROR_DEVICE_LOST && !lost.exchange(true)))) fprintf(stderr, "[vulkan] %s: %d\n", kNames[size_t(t_call)], int(r));
     return r;
 }
 
