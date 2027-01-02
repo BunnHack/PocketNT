@@ -24,6 +24,7 @@ struct PortObject : Object {
 };
 
 std::shared_ptr<Object> alpc_port_object(ke::Cell* c);
+std::shared_ptr<Object> monitor_port(bool power);  // shared by LPC and ALPC clients
 void alpc_port_gone(ke::Port* p);  // the last handle was closed; ke's lock held
 void alpc_announce();              // posts what arrived to completion ports; wait_mutex() held
 

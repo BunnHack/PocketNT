@@ -190,6 +190,13 @@ NTSYS(NtConnectPort) {
     //  ConnectionInformationLength)
     SharedSection& ss = shared();
     std::u16string path = read_ustr(c.arg(1));
+    const auto upper = upcase(path);
+    if (upper == u"\\SERMCOMMANDPORT" || upper == u"\\POWERPORT") {
+        if (c.arg(3) || c.arg(4)) return st::NOT_IMPLEMENTED;
+        if (c.arg(5)) *gp<u32>(c.arg(5)) = 0x200;
+        put_word(c.arg(0), handles().insert(monitor_port(upper == u"\\POWERPORT"), 0x1F0001));
+        return st::SUCCESS;
+    }
     auto o = Namespace::get().lookup(path);
     if (!o) {
         PN_INFO("[port] %s not found", narrow(path).c_str());

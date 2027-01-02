@@ -885,11 +885,13 @@ std::shared_ptr<Object> connect_monitor(bool power) {
     return o;
 }
 
-NTSTATUS monitor_send(Call& c) {
-    u64 send = c.arg(2), recv = c.arg(4);
+NTSTATUS monitor_send(Call& c, u64 send, u64 recv, u64 timeout) {
     // There is never a message from the kernel.
-    if (!send) return wait_until(c, c.arg(7), false, [] { return false; });
+    if (!send) return wait_until(c, timeout, false, [] { return false; });
+    if (!AddressSpace::get().readable(send, pm::Size)) return st::ACCESS_VIOLATION;
     u16 total = *gp<u16>(send + pm::TotalLength), len = *gp<u16>(send + pm::DataLength);
+    if (total < pm::Size || len > total - pm::Size) return st::INVALID_PARAMETER;
+    if (!AddressSpace::get().readable(send, total) || (recv && !AddressSpace::get().writable(recv, total))) return st::ACCESS_VIOLATION;
     PN_TRACE("    monitor command %x, %u bytes", len >= 4 ? *gp<u32>(send + pm::Size) : 0, len);
     if (recv) {
         if (recv != send) std::memmove(gp<void>(recv), gp<void>(send), total);
@@ -1149,6 +1151,8 @@ NTSTATUS connect(Call& c, u64 out, const std::u16string& name, u64 port_attrs, u
 
 }  // namespace
 
+std::shared_ptr<Object> monitor_port(bool power) { return connect_monitor(power); }
+
 void alpc_reads_events() { g_reads_events = true; }
 
 void alpc_event_log() {
@@ -1250,8 +1254,7 @@ void alpc_deferred(u64 work) {
 
 // ---- services -----------------------------------------------------------------------------
 
-// NtAlpcCreatePort(PortHandle, ObjectAttributes, PortAttributes)
-NTSYS(NtAlpcCreatePort) {
+static NTSTATUS create_port(Call& c, u32 flags, u64 max_message) {
     std::u16string path;
     NTSTATUS s = object_path(c.arg(1), path);
     if (!nt_success(s)) return s;
@@ -1261,15 +1264,22 @@ NTSYS(NtAlpcCreatePort) {
     Port* p = shm_new<Port>();
     p->pid = process().pid;
     p->server_session = process().session;
-    if (u64 a = c.arg(2)) {
-        p->flags = *gp<u32>(a);
-        p->max_message = *gp<u64>(a + 0x10);
-    }
+    p->flags = flags;
+    p->max_message = max_message;
     auto o = make_port(p);
     if (!path.empty()) ke::set_name(p->cell, path);
     PN_INFO("[port] created %s", narrow(path).c_str());
     put_word(c.arg(0), handles().insert(o, 0x1F0001));
     return st::SUCCESS;
+}
+
+// Legacy LPC uses the same namespace and lifetime; the monitor is its only supported peer.
+NTSYS(NtCreatePort) { return create_port(c, 0, c.arg32(3)); }
+
+// NtAlpcCreatePort(PortHandle, ObjectAttributes, PortAttributes)
+NTSYS(NtAlpcCreatePort) {
+    const u64 a = c.arg(2);
+    return create_port(c, a ? *gp<u32>(a) : 0, a ? *gp<u64>(a + 0x10) : 0);
 }
 
 // NtAlpcConnectPort(PortHandle, PortName, ObjectAttributes, PortAttributes, Flags, RequiredServerSid,
@@ -1288,15 +1298,45 @@ NTSYS(NtAlpcConnectPortEx) {
     return connect(c, c.arg(0), path, c.arg(3), c.arg32(4), c.arg(6), c.arg(7), c.arg(8), c.arg(9), c.arg(10));
 }
 
-// NtAlpcAcceptConnectPort(PortHandle, ConnectionPortHandle, Flags, ObjectAttributes, PortAttributes,
-//                         PortContext, ConnectionRequest, ConnectionMessageAttributes, AcceptConnection)
-NTSYS(NtAlpcAcceptConnectPort) {
-    u64 msg = c.arg(6);
-    bool accept = c.flag(8);
+NTSYS(NtListenPort) {
+    NTSTATUS s;
+    auto po = port_of(c.arg(0), s);
+    if (!po) return s;
+    Port* p = po->port;
+    if (!p || p->kind != Port::Connection) return st::INVALID_PARAMETER;
+    const u64 msg = c.arg(1);
+    if (!AddressSpace::get().writable(msg, pm::Size)) return st::ACCESS_VIOLATION;
+    Incoming in;
+    s = wait_until(c, 0, false, [&] {
+        auto it = std::find_if(p->queue.begin(), p->queue.end(), [](auto* m) { return m->type == LPC_CONNECTION_REQUEST; });
+        if (it == p->queue.end()) return p->disconnected;
+        auto* m = *it;
+        if (m->data.size() != pm::Size) return true;
+        p->queue.erase(it);
+        take(m, in);
+        return true;
+    });
+    if (s != st::SUCCESS) return s;
+    if (in.data.empty()) return st::NOT_SUPPORTED;
+    give(p, in, msg, 0, false);
+    *gp<u16>(msg + pm::Type) = LPC_CONNECTION_REQUEST;
+    return st::SUCCESS;
+}
+
+NTSYS(NtRequestWaitReplyPort) {
+    NTSTATUS s;
+    auto po = port_of(c.arg(0), s);
+    if (!po) return s;
+    if (!po->monitor) return st::NOT_IMPLEMENTED;
+    if (!c.arg(1) || !c.arg(2)) return st::INVALID_PARAMETER;
+    return monitor_send(c, c.arg(1), c.arg(2), 0);
+}
+
+static NTSTATUS accept_port(u64 out, u64 context, u64 msg, bool accept, u64 attrs, u64 message_attrs, bool brief, bool legacy) {
     Outgoing o;
-    NTSTATUS s = gather(msg, c.arg(7), o, short_message(c.arg32(2)));
+    NTSTATUS s = gather(msg, message_attrs, o, brief);
     if (!nt_success(s)) return s;
-    u32 id = message_id(msg, short_message(c.arg32(2)));
+    u32 id = message_id(msg, brief);
     auto request = [&]() -> AlpcMessage* {
         auto it = alpc().messages.find(id);
         return it == alpc().messages.end() || (it->second->type & 0xFFF) != LPC_CONNECTION_REQUEST ? nullptr : it->second;
@@ -1307,18 +1347,19 @@ NTSYS(NtAlpcAcceptConnectPort) {
         Guard g;
         AlpcMessage* m = request();
         if (!m) return st2::LPC_REPLY_MISMATCH;
+        if (legacy && (m->client->pid != 4 || m->client->connection->pid != process().pid)) return st::NOT_SUPPORTED;
         if (accept) {
             Port* client = m->client;
             Port* p = shm_new<Port>();
             p->kind = Port::Server;
             p->connection = client->connection;
             p->connection->refs++;
-            p->context = client->context = c.arg(5);
+            p->context = client->context = context;
             p->peer = client;
             client->peer = p;
             client->refs++;
             p->refs++;
-            if (u64 a = c.arg(4)) {
+            if (u64 a = attrs) {
                 p->flags = *gp<u32>(a);
                 p->max_message = *gp<u64>(a + 0x10);
             }
@@ -1328,7 +1369,7 @@ NTSYS(NtAlpcAcceptConnectPort) {
     }
     // The handle has to be in place before the client hears of it: its first request may reach another
     // thread of the server while this one is still on its way out.
-    if (accept) put_word(c.arg(0), handles().insert(obj, 0x1F0001));
+    if (accept) put_word(out, handles().insert(obj, 0x1F0001));
     {
         std::lock_guard lk(wait_mutex());
         Guard g;
@@ -1343,6 +1384,45 @@ NTSYS(NtAlpcAcceptConnectPort) {
         wake_self();
     }
     return st::SUCCESS;
+}
+
+// NtAlpcAcceptConnectPort keeps its existing ALPC connection semantics.
+NTSYS(NtAlpcAcceptConnectPort) {
+    return accept_port(c.arg(0), c.arg(5), c.arg(6), c.flag(8), c.arg(4), c.arg(7), short_message(c.arg32(2)), false);
+}
+
+NTSYS(NtAcceptConnectPort) {
+    if (c.arg(4)) return st::NOT_SUPPORTED;
+    if (const u64 view = c.arg(5)) {
+        if (!AddressSpace::get().writable(view, 24)) return st::ACCESS_VIOLATION;
+        *gp<u64>(view + 8) = *gp<u64>(view + 16) = 0;
+    }
+    if (!AddressSpace::get().readable(c.arg(2), pm::Size)) return st::ACCESS_VIOLATION;
+    if (*gp<u16>(c.arg(2) + pm::TotalLength) != pm::Size) return st::NOT_SUPPORTED;
+    return accept_port(c.arg(0), c.arg(1), c.arg(2), c.flag(3), 0, 0, false, true);
+}
+
+NTSYS(NtCompleteConnectPort) {
+    NTSTATUS s;
+    auto po = port_of(c.arg(0), s);
+    if (!po) return s;
+    Guard g;
+    Port* p = po->port;
+    return p && p->kind == Port::Server && p->peer && p->peer->pid == 4 ? st::SUCCESS : st::NOT_SUPPORTED;
+}
+
+NTSYS(NtReplyWaitReceivePort) {
+    NTSTATUS s;
+    auto po = port_of(c.arg(0), s);
+    if (!po) return s;
+    Port* p = po->port;
+    if (!p || c.arg(2)) return st::NOT_SUPPORTED;
+    {
+        Guard g;
+        if (p->kind != Port::Server || !p->peer || p->peer->pid != 4) return st::NOT_SUPPORTED;
+    }
+    s = wait_until(c, 0, false, [&] { return p->disconnected; });
+    return s == st::SUCCESS ? st2::PORT_DISCONNECTED : s;
 }
 
 // What one of the kernel's own ports still has to say after NtAlpcDisconnectPort.
@@ -1371,7 +1451,8 @@ NTSYS(NtAlpcSendWaitReceivePort) {
     if (!po) return s;
     if (!po->port) {
         if (!c.arg(2) && read_closing(c, *po)) return st::SUCCESS;
-        return po->pdc ? pdc_send(c) : po->sessions ? sessions_send(c) : po->dwm ? dwm_send(c) : po->monitor ? monitor_send(c) : csr_send(c);
+        if (po->monitor) return monitor_send(c, c.arg(2), c.arg(4), c.arg(7));
+        return po->pdc ? pdc_send(c) : po->sessions ? sessions_send(c) : po->dwm ? dwm_send(c) : csr_send(c);
     }
     Port* p = po->port;
     u32 flags = c.arg32(1);

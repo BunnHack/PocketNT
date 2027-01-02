@@ -48,6 +48,10 @@ enum : u32 {
 };
 // 26H2 has other numbers for some of the types, and the same for properties and commands.
 u32 known_type(u32 t) {
+    if (g_config.build == 22621) {
+        if (t == 0x2a) return kSurfaceRef;
+        if (t == 0xa9 || t == 0xc4) return kVisual;
+    }
     if (g_config.build < 26300 || t == kAnimation || t == kSurfaceRef) return t;
     switch (t) {
     case 56: return kEffectGroup;
@@ -472,15 +476,22 @@ u32 Channel::run(u64 at, u64 end) {
     u32 n = 0;
     while (at + 8 <= end) {
         const u32* p = gp<u32>(at);
-        u32 op = p[0], id = p[1], size = op < 24 ? kSize[op] : 0;
+        u32 op = p[0];
+        const u32 id = p[1];
+        if (g_config.build == 22621) {
+            if (op >= 1 && op <= 3) op += 1;
+            if (p[0] >= 6 && p[0] <= 20) op = p[0] + 3;
+            if (p[0] == 4 || p[0] == 5 || p[0] > 20) op = 24;
+        }
+        const u32 size = op < 24 ? kSize[op] : 0;
         if (g_verbose >= 2) {
             std::string words;
             char b[12];
             for (u64 q = at + 4; q + 4 <= end && q < at + 48; q += 4) words += (std::snprintf(b, sizeof b, " %x", *gp<u32>(q)), b);
-            logf("[dcomp] command %u:%s", op, words.c_str());
+            logf("[dcomp] command %u:%s", p[0], words.c_str());
         }
         if (!size || at + size > end) {
-            PN_INFO("[dcomp] command %u is not known", op);
+            PN_INFO("[dcomp] command %u is not known", p[0]);
             break;
         }
         u64 more = op == 14 ? u64(p[3]) * 8 : op == 15 ? (u64(p[3]) + 3) & ~3ull : op == 17 ? u64(p[3]) * 4 : 0;
@@ -523,25 +534,30 @@ u32 Channel::run(u64 at, u64 end) {
                 if (nt_success(handles().entry(*gp<u64>(at + 16), e))) r->object = e.obj;
                 break;
             }
-            case 15:
+            case 15: {
                 if (r->type == kProperties && p[3] > 12) {  // {number, place, type, value}
                     r->buffers[p[4]].assign(gp<u8>(at + 28), gp<u8>(at + 16) + p[3]);
                     break;
                 }
-                r->buffers[p[2]].assign(gp<u8>(at + 16), gp<u8>(at + 16) + p[3]);
+                const u32 key = g_config.build == 22621 && visual &&
+                    (p[2] == 11 || p[2] == 12 || (p[2] >= 27 && p[2] <= 30)) ? p[2] + 1 : p[2];
+                r->buffers[key].assign(gp<u8>(at + 16), gp<u8>(at + 16) + p[3]);
                 if (u32 b[3]; r->type == kBinding && r->vector(0, b)) {  // {tracker, tracker, axes}: one resource for all of them
                     auto one = get(b[0]), other = get(b[1]);
                     std::erase_if(bindings, [&](auto& q) { return (q.one == one && q.other == other) || (q.one == other && q.other == one); });
                     if (one && other && b[2]) bindings.push_back({one, other, b[2]});
                 }
-                if (visual && p[2] == vis::Matrix) r->refs.erase(vis::Transform);
-                if (visual && p[2] == vis::ClipRect) r->refs.erase(vis::Clip);
+                if (visual && key == vis::Matrix) r->refs.erase(vis::Transform);
+                if (visual && key == vis::ClipRect) r->refs.erase(vis::Clip);
                 break;
-            case 16:
-                r->refs[p[2]] = get(p[3]);
-                if (visual && p[2] == vis::Transform) r->buffers.erase(vis::Matrix);
-                if (visual && p[2] == vis::Clip) r->buffers.erase(vis::ClipRect);
+            }
+            case 16: {
+                const u32 key = g_config.build == 22621 && visual && p[2] == 10 ? vis::Content : p[2];
+                r->refs[key] = get(p[3]);
+                if (visual && key == vis::Transform) r->buffers.erase(vis::Matrix);
+                if (visual && key == vis::Clip) r->buffers.erase(vis::ClipRect);
                 break;
+            }
             case 17: {
                 auto& l = r->lists[p[2]];
                 l.clear();

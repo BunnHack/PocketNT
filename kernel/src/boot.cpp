@@ -485,6 +485,7 @@ NTSTATUS setup_thread_memory(Thread* th, u64 reserve, u64 commit) {
         *gp<u64>(area + 0x10) = stack;
         *gp<u64>(area + 0x18) = area + 0x1000;
         *gp<u64>(area + 0x20) = area + 0x2000;
+        *gp<u32>(area + 0x1030) = 0x10000B;  // AMD64 CONTEXT_FULL for contexts captured by the translator
         // The x64 context's MxCsr, and FltSave's ControlWord and MxCsr: what a thread starts with, no exception of floating point wanted.
         // On processors with AFP the translator takes it from here. With 0, a logarithm of 0 ended games (#1144, #1165).
         *gp<u32>(area + 0x1034) = *gp<u32>(area + 0x1118) = 0x1F80, *gp<u16>(area + 0x1100) = 0x27F;

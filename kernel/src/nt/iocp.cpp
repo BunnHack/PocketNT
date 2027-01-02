@@ -398,27 +398,30 @@ NTSYS(NtCreateIoCompletion) {
 // CoreMessaging runs its work on a thread that also has windows. The thread's message queue gets a
 // completion port; when packets arrive there, a window of CoreMessaging's gets a message to look.
 //
-// NtUserInitThreadCoreMessagingIocp2(window, number*) -> the port. A thread can have two: Windows' and a program's own CoreMessaging.
-NTSYS(NtUserInitThreadCoreMessagingIocp2) {
+// Older CoreMessaging has a single completion port and no number output.
+static u64 init_messaging_port(Call& c, bool legacy) {
     auto port = std::make_shared<IoCompletion>();
     port->window = c.arg(0);
     u64 h = handles().insert(port, 0x1F0003);
     std::lock_guard lk(wait_mutex());
-    const u32 number = c.th->message_ports[0].expired() ? 0 : 1;
+    const u32 number = legacy || c.th->message_ports[0].expired() ? 0 : 1;
     c.th->message_ports[number] = port;
-    if (c.arg(1)) *gp<u32>(c.arg(1)) = number;
+    if (!legacy && c.arg(1)) *gp<u32>(c.arg(1)) = number;
     async().queues.push_back(port);
     kick();
     return h;
 }
 
+NTSYS(NtUserInitThreadCoreMessagingIocp) { return init_messaging_port(c, true); }
+NTSYS(NtUserInitThreadCoreMessagingIocp2) { return init_messaging_port(c, false); }
+
 // NtUserDrainThreadCoreMessagingCompletions2(window): hands the packets over. The key of each is the address of {u64 next, ...}: it goes
 // in front of the port's list, one of two after the first u64 of what Win32ClientInfo[61] points to.
-NTSYS(NtUserDrainThreadCoreMessagingCompletions2) {
+static u64 drain_messaging_port(Call& c, bool legacy) {
     const u64 lists = *gp<u64>(c.th->teb + 0x9E8);
     std::lock_guard lk(wait_mutex());
-    for (u32 i = 0; i < 2; ++i)
-        if (auto q = std::static_pointer_cast<IoCompletion>(c.th->message_ports[i].lock()); q && q->window == c.arg(0)) {
+    for (u32 i = 0; i < (legacy ? 1u : 2u); ++i)
+        if (auto q = std::static_pointer_cast<IoCompletion>(c.th->message_ports[i].lock()); q && (legacy || q->window == c.arg(0))) {
             for (const Packet& p : q->queue)
                 if (p.key && lists) *gp<u64>(p.key) = std::exchange(gp<u64>(lists)[1 + i], p.key);
             q->queue.clear();
@@ -426,6 +429,9 @@ NTSYS(NtUserDrainThreadCoreMessagingCompletions2) {
         }
     return 1;
 }
+
+NTSYS(NtUserDrainThreadCoreMessagingCompletions) { return drain_messaging_port(c, true); }
+NTSYS(NtUserDrainThreadCoreMessagingCompletions2) { return drain_messaging_port(c, false); }
 
 NTSYS(NtOpenIoCompletion) {
     std::u16string path;
