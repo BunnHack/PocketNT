@@ -183,7 +183,7 @@ Environment variables for debugging:
 | `POCKETNT_GPU_CRASH=N` | for tests: the GPU process crashes while it makes the n-th pipeline, as some drivers do; the next one leaves that pipeline out |
 | `POCKETNT_GPU_SPIRV=DIR` | the SPIR-V of every shader is written there, for `spirv-dis` and `spirv-val` of the NDK |
 | `POCKETNT_GPU_STEPS=DIR` | each thing that is drawn or computed is waited for, and the shaders of the last one are written there: for finding what stops a GPU. Very slow |
-| `POCKETNT_FAILED_SPIRV=DIR` | the shaders of a pipeline that the GPU's driver refused are kept there, as they were and in other words |
+| `POCKETNT_FAILED_SPIRV=DIR` | the shaders of a pipeline that the GPU's driver refused are kept there, and for Vulkan those of the last pipeline that each thread has begun |
 | `POCKETNT_VK_DIAG=1` | `pntvk` logs what it found and the calls that fail |
 | `POCKETNT_VK_LACKS=VK_EXT_a,VK_EXT_b` | Vulkan programs get a GPU without these extensions |
 | `POCKETNT_GL_FAILED=DIR` | OpenGL shaders that were not understood are written there |
