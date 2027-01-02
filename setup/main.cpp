@@ -38,6 +38,7 @@ const char* const kTypes[] = {"dll", "exe", "com", "drv", "nls", "ocx", "cpl",  
 const char* const kParts[] = {
     "Windows/Cursors", "Windows/Fonts", "Windows/Globalization", "Windows/Registration", "Windows/Branding",
     "Windows/ShellComponents", "Windows/ShellExperiences", "Windows/SystemResources", "Windows/Web",
+    "Windows/ImmersiveControlPanel", "Windows/SystemApps/Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe",
     "Windows/resources", "Windows/en-US", "Windows/{lang}", "Windows/explorer.exe", "Windows/notepad.exe",
     "Windows/regedit.exe", "Windows/WindowsShell.Manifest", "Windows/System32/en-US", "Windows/System32/{lang}",
     "Windows/System32/drivers/etc", "Windows/System32/WinMetadata", "Windows/System32/spool/drivers/color",
