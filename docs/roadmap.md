@@ -416,8 +416,8 @@ Found while 0.6.5 was made:
 - Once in some 60 starts on a Pixel 6, Task Manager showed no window in `scripts/test_app.sh`. It could not be repeated, and there is no log of it.
 - Edge lags as it is dragged by its title bar with File Explorer beside it ([#1498](https://github.com/everettjf/PocketNT/issues/1498)).
 - GTA San Andreas: a white menu on an Adreno 610 with a driver of the user's ([#1496](https://github.com/everettjf/PocketNT/issues/1496)). M7P files with Japanese names in a YAMAHA tool ([#1521](https://github.com/everettjf/PocketNT/issues/1521)), to be tried with 0.6.5 first.
-- The app stood still for one user as they chose *Report a problem* in 0.6.5. Asked for details; if it can be repeated, it comes first.
-- NetEase Cloud Music (x64) ends after ten seconds in `dwmapi.dll`, and a service of Tencent Video gets a DLL for another processor (both in the log of [#1465](https://github.com/everettjf/PocketNT/issues/1465)). WPS ended once with a damaged heap ([#1161](https://github.com/everettjf/PocketNT/issues/1161)).
+- The app stood still as users chose *Report a problem* in 0.6.5. One cause is repaired: a program that looks at memory byte by byte, such as Fraps ([#1640](https://github.com/everettjf/PocketNT/issues/1640)), filled the log without a limit. Why Fraps shows no window is not known yet.
+- NetEase Cloud Music (x64) ended after ten seconds in `dwmapi.dll`, as did QQ Music: repaired. A service of Tencent Video gets a DLL for another processor (both in the log of [#1465](https://github.com/everettjf/PocketNT/issues/1465)). WPS ended once with a damaged heap ([#1161](https://github.com/everettjf/PocketNT/issues/1161)).
 - Custom PanVK drivers fail the check that memory is shared, on a Mali with `mali_kbase` ([#1507](https://github.com/everettjf/PocketNT/issues/1507)).
 - The Network List Manager says that the phone is on the internet, and keeps the name "Identifying..." for its network. It also lists the loopback interface, which Windows does not.
 - GDI draws with the scale of a world transform and the extents of a map mode only for text, so some metafiles are not drawn right ([#1436](https://github.com/everettjf/PocketNT/issues/1436), [#1437](https://github.com/everettjf/PocketNT/issues/1437)).
@@ -427,6 +427,12 @@ Found while 0.6.5 was made:
 - Sound and video codecs of Windows were not listed, as `win.ini` and `system.ini` were not led to the registry: Feeding Frenzy had no music. Repaired, to be heard in the game.
 - Programs that record the screen in the older way, DXGI desktop duplication, got nothing. Repaired, and tried with OBS Studio. What a window gives to the display directly, such as a game, was also missing in recordings.
 - What a mapped file may be used for is decided when it is mapped, as on Windows, but not yet when a part of it is brought to the memory: a program that asks for more than it may gets it, or another error than on Windows. This is at the core, and comes by itself.
+- A gamepad that was switched on while Chrome or a game made with Unity was running was never seen: repaired.
+- A window could stay at the pointer after its drag had ended, mostly Edge ([#1633](https://github.com/everettjf/PocketNT/issues/1633)): repaired.
+- Baro ended as it asked its socket of IPv4 for an option of IPv6 ([#1630](https://github.com/everettjf/PocketNT/issues/1630)): repaired, to be seen in the game.
+- Full brightness was shown as 40 percent on a Redmi K20 Pro ([#1634](https://github.com/everettjf/PocketNT/issues/1634)): repaired, to be seen on such a phone.
+- *Network Connections* in the Control Panel is empty ([#1629](https://github.com/everettjf/PocketNT/issues/1629)).
+- Task Manager's *Performance* page shows no disk ([#1641](https://github.com/everettjf/PocketNT/issues/1641)).
 - A write of no bytes could fail ([#1595](https://github.com/everettjf/PocketNT/issues/1595)): repaired; whether VS Code's Settings Sync works with it is not known yet.
 - QQ's video calls stay black on both sides, though the camera runs and gives pictures ([#980](https://github.com/everettjf/PocketNT/issues/980)).
 - *Open with > Always* keeps the picture that a type of file had, also where it had none, so documents of WPS look like unknown files ([#1599](https://github.com/everettjf/PocketNT/issues/1599)).
