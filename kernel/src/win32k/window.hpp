@@ -543,6 +543,14 @@ u32 thread_layout(u32 tid);        // effective KLID of the thread, including it
 void set_key(u8* keys, u8 vk, bool down);
 void cursor_pos(i32& x, i32& y);
 void set_cursor_pos(i32 x, i32 y);
+// The pointer's picture for programs that draw it themselves, as DXGI_OUTDUPL_POINTER_SHAPE_INFO has it.
+struct PointerShape {
+    u32 type = 0;  // 1: two masks with a bit for each pixel, 2: BGRA
+    u32 width = 0, height = 0, pitch = 0;
+    i32 hot_x = 0, hot_y = 0;
+    std::vector<u8> bits;
+};
+bool pointer_shape_of(u64 cursor, PointerShape& p);  // with the user lock held
 Rect cursor_clip();                  // where the mouse can go: the screen, if no program says less
 void keep_in_clip(i32& x, i32& y);
 u64 mouse_keys();  // MK_* of the buttons and modifiers

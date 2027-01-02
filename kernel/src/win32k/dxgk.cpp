@@ -77,7 +77,9 @@ bool have_gpu() {
 }
 // The adapter the display is on.
 u32 display_luid() { return have_gpu() ? kGpuLuidLow : kLuidLow; }
-bool is_adapter(u32 h) { return h == kAdapter || (h == kGpu && have_gpu()); }
+}  // namespace
+bool dxgk::is_adapter(u32 h) { return h == kAdapter || (h == kGpu && have_gpu()); }
+namespace {
 bool is_luid(const u32* luid) { return luid[1] == kLuidHigh && (luid[0] == kLuidLow || (luid[0] == kGpuLuidLow && have_gpu())); }
 const std::u16string& adapter_name(bool gpu) {
     static const std::u16string gpu_name = [] {

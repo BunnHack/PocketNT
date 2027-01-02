@@ -363,6 +363,7 @@ if command -v zig >/dev/null; then
     guest camera -lole32 -loleaut32 -lmf -lmfplat -lmfreadwrite -lmfuuid -lstrmiids -luuid
     guest voicecall -lole32 -luuid
     guest capture -ld3d11 -ldxgi -ldwmapi -lole32 -luser32 -lgdi32 -lapi-ms-win-core-winrt-l1-1-0 -lapi-ms-win-core-winrt-string-l1-1-0
+    guest outputdup -ld3d11 -ldxgi -ldxguid -luser32 -lgdi32
     guest loopback -lole32 -luuid
     guest speech -lole32 -luuid
     guest fixeddll
