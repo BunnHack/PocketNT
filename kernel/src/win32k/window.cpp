@@ -1198,6 +1198,8 @@ bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy
     if (moved || sized || frame || reordered || (flags & 0xC0 /*SWP_SHOWWINDOW, SWP_HIDEWINDOW*/))
         send_struct(c, w, 0x47 /*WM_WINDOWPOSCHANGED*/, 0, wp);
     if (w->dead) return false;
+    if (was_visible != now_visible) window_event(now_visible ? EVENT_SHOW : EVENT_HIDE, h);
+    if (now_visible && (moved || sized || client_sized || client_moved)) window_event(EVENT_LOCATION, h);
     if (top && was_visible && !now_visible && queue_of(w->tid).active == h) activate_next(&c, w);
     return !w->dead;
 }

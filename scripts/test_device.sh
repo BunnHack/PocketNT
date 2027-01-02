@@ -145,6 +145,7 @@ if command -v zig >/dev/null; then
     guest objectinfo -luser32
     guest sameserial
     guest monitorof -luser32
+    guest windowevents -luser32
     guest popupplace -luser32
     guest fullmode -luser32
     guest wallpaper -luser32 -lgdi32
