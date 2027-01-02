@@ -30,7 +30,6 @@ std::vector<u64> g_attr_free;
 struct Table {
     std::mutex mu;
     u64 shared = 0;
-    u64 cookie = kCookie;
     std::map<u32, std::shared_ptr<GdiObject>> objects;
     u32 next = 0x10;
     std::vector<u32> free;
@@ -70,7 +69,7 @@ u64 gdi_insert(std::shared_ptr<GdiObject> obj, bool stock) {
     *gp<u32>(c + 0x08) = static_cast<u32>(process().pid) & ~3u;
     *gp<u16>(c + 0x0c) = upper;
     *gp<u8>(c + 0x0e) = obj->type & 0x1f;  // the base type: a pen is a kind of brush
-    *gp<u64>(c + 0x10) = obj->user ? (obj->user ^ t.cookie) : 0;
+    *gp<u64>(c + 0x10) = obj->user ? (obj->user ^ kCookie) : 0;
     obj->handle = i | (u64(upper) << 16);
     obj->stock = stock;
     t.objects[i] = obj;
@@ -303,25 +302,10 @@ void gdi_connect() {
     PN_INFO("[gdi] handle table at %llx", (unsigned long long)base);
 }
 
-static bool init_gdi(u64 cookie) {
-    gdi_connect();
-    Table& t = table();
-    std::lock_guard lk(t.mu);
-    if (!t.shared) return false;
-    if (t.cookie != cookie) {
-        t.cookie = cookie;
-        for (const auto& [i, obj] : t.objects)
-            *gp<u64>(cell(t, i) + 0x10) = obj->user ? (obj->user ^ cookie) : 0;
-    }
-    return true;
-}
-
-// Build 22621 gdi32 uses a boolean result and unencoded handle attributes.
-NTSYS(NtGdiInit) { return init_gdi(0); }
-
 // NtGdiInit2() -> the cookie for the handle table's user pointers
 NTSYS(NtGdiInit2) {
-    return init_gdi(kCookie) ? kCookie : 0;
+    gdi_connect();
+    return kCookie;
 }
 
 // ---- object creation ----------------------------------------------------------------------

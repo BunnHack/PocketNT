@@ -485,7 +485,6 @@ NTSTATUS setup_thread_memory(Thread* th, u64 reserve, u64 commit) {
         *gp<u64>(area + 0x10) = stack;
         *gp<u64>(area + 0x18) = area + 0x1000;
         *gp<u64>(area + 0x20) = area + 0x2000;
-        *gp<u32>(area + 0x1030) = 0x10000B;  // AMD64 CONTEXT_FULL for contexts captured by the translator
         // The x64 context's MxCsr, and FltSave's ControlWord and MxCsr: what a thread starts with, no exception of floating point wanted.
         // On processors with AFP the translator takes it from here. With 0, a logarithm of 0 ended games (#1144, #1165).
         *gp<u32>(area + 0x1034) = *gp<u32>(area + 0x1118) = 0x1F80, *gp<u16>(area + 0x1100) = 0x27F;
@@ -690,6 +689,11 @@ static std::u16string fewer_processes(const std::u16string& image, const std::u1
         auto other = open_image_section(dos_to_nt(spec.image), s);
         if (other && other->img.machine == IMAGE_FILE_MACHINE_AMD64) exe = other;
         else g_ec = false;
+    }
+    // .NET code for any processor is ours, unless whoever starts it names another: start /machine amd64, or x86.
+    if (exe && exe->img.il_only && !exe->img.prefers_x86) {
+        if (spec.machine == IMAGE_FILE_MACHINE_AMD64 && x64_allowed()) g_ec = true;
+        if (spec.machine == IMAGE_FILE_MACHINE_I386 && x86_allowed()) exe->img.prefers_x86 = true;
     }
 #endif
     if (exe && x86_allowed()) g_wow = exe->img.x86();

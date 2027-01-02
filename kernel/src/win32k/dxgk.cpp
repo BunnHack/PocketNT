@@ -77,7 +77,9 @@ bool have_gpu() {
 }
 // The adapter the display is on.
 u32 display_luid() { return have_gpu() ? kGpuLuidLow : kLuidLow; }
-bool is_adapter(u32 h) { return h == kAdapter || (h == kGpu && have_gpu()); }
+}  // namespace
+bool dxgk::is_adapter(u32 h) { return h == kAdapter || (h == kGpu && have_gpu()); }
+namespace {
 bool is_luid(const u32* luid) { return luid[1] == kLuidHigh && (luid[0] == kLuidLow || (luid[0] == kGpuLuidLow && have_gpu())); }
 const std::u16string& adapter_name(bool gpu) {
     static const std::u16string gpu_name = [] {
@@ -571,6 +573,25 @@ NTSYS(NtDxgkEnumProcesses) {
 // --- the display configuration (wingdi.h, DISPLAYCONFIG_*): one path, from the adapter's source 0
 // to its target 0 ---
 
+// DispBroker creates an unnamed display manager before it queries the
+// local display. The handle belongs to this process and is closed by NtClose.
+struct DisplayManager : pn::Object {
+    DisplayManager() : pn::Object(pn::ObjType::Other) { kind = "display manager"; }
+};
+NTSYS(NtGdiDdDDIDispMgrCreate) {
+    auto& vm = AddressSpace::get();
+    const u64 p = c.arg(0);
+    if (!vm.readable(p, 16) || !vm.writable(p + 16, 8)) return st::ACCESS_VIOLATION;
+    const u64 attrs = *gp<u64>(p);
+    if (attrs) {
+        if (!vm.readable(attrs, 48)) return st::ACCESS_VIOLATION;
+        if (*gp<u32>(attrs) != 48 || *gp<u64>(attrs + 16)) return st::NOT_SUPPORTED;
+    }
+    if (*gp<u32>(p + 12) & ~1u) return st::NOT_SUPPORTED;
+    *gp<u64>(p + 16) = handles().insert(std::make_shared<DisplayManager>(), *gp<u32>(p + 8));
+    return st::SUCCESS;
+}
+
 // NtUserGetDisplayConfigBufferSizes(flags, paths*): user32 makes the number of modes of it
 NTSYS(NtUserGetDisplayConfigBufferSizes) {
     if (!c.arg(1)) return st::INVALID_PARAMETER;
@@ -751,6 +772,37 @@ NTSYS(NtGdiDdDDICreateContext) {
     return st::SUCCESS;
 }
 NTSYS(NtGdiDdDDIDestroyContext) { return c.arg(0) && drop(*gp<u32>(c.arg(0))) ? st::SUCCESS : st::INVALID_PARAMETER; }
+// D3DKMT_{SET,GET}CONTEXTINPROCESSSCHEDULINGPRIORITY: {context, int Priority}.
+// WARP legacy contexts are dispatched by their own workers; the queued context
+// scheduler honors this relative preference when starting ready work. No global
+// GPU/OS priority or device readiness is granted by these operations.
+NTSYS(NtGdiDdDDISetContextInProcessSchedulingPriority) {
+    const u64 p = c.arg(0);
+    if (!AddressSpace::get().readable(p, 8)) return st::INVALID_PARAMETER;
+    u32 h = *gp<u32>(p);
+    const i32 priority = *gp<i32>(p + 4);
+    auto o = find(h, Object::Context);
+    if (!o || (priority != 0 && priority != 1)) {
+        PN_TRACE("[dxgk] relative context priority denied: context=%x priority=%d valid=%d", h, priority, o != nullptr);
+        return st::INVALID_PARAMETER;
+    }
+    std::lock_guard lk(g_mu);
+    o->in_process_priority = priority;
+    PN_TRACE("[dxgk] relative context priority: context=%x priority=%d queued=%d", h, priority, o->queued);
+    return st::SUCCESS;
+}
+
+NTSYS(NtGdiDdDDIGetContextInProcessSchedulingPriority) {
+    const u64 p = c.arg(0);
+    if (!AddressSpace::get().readable(p, 8) || !AddressSpace::get().writable(p + 4, 4))
+        return st::INVALID_PARAMETER;
+    auto o = find(*gp<u32>(p), Object::Context);
+    if (!o) return st::INVALID_PARAMETER;
+    std::lock_guard lk(g_mu);
+    *gp<i32>(p + 4) = o->in_process_priority;
+    return st::SUCCESS;
+}
+
 
 static std::vector<u8> bytes_at(u64 at, u32 n) { return at && n ? std::vector<u8>(gp<u8>(at), gp<u8>(at) + n) : std::vector<u8>(); }
 
@@ -972,8 +1024,7 @@ static void sleep_until(u64 clock) {
 }
 
 // The frame of a flip model swap chain is used up: another one may come, and the program may draw on this
-// one's texture again. Its shared fence is in the flip token alongside the present count.
-// 22621 still has RemainingTokens before ScrollRect: the count moves by four bytes, and the aligned fence union by eight.
+// one's texture again. Direct3D 12 waits for that by a shared fence {value@0x1E0, handle@0x1F8}.
 // How many frames a device may have under way is counted by a semaphore: PresentLimitSemaphore@0x160. Often nothing is
 // there, for a window's swap chain too, although Direct3D has waited for the semaphore just before, on the same thread.
 // Without it every frame after the third would wait for two seconds.
@@ -982,14 +1033,10 @@ constexpr u32 kFrames = 3, kMostFrames = 16;  // under way: as a device has it f
 static u64 frame_done(u64 p) {
     NTSTATUS s;
     std::vector<std::shared_ptr<pn::Object>> places;
-    const bool legacy_flip = g_config.build == 22621;
-    const u32 count_offset = legacy_flip ? 0x1E4 : 0x1E0;
-    const u32 fence_offset = legacy_flip ? 0x200 : 0x1F8;
-    if (u64 h = *gp<u64>(p + fence_offset))
+    if (u64 h = *gp<u64>(p + 0x1F8))
         if (auto o = ref_as<Shared>(h, pn::ObjType::Graphics, s))
             for (auto& f : o->objects)
-                if (f->type == Object::Fence)
-                    signal(f, legacy_flip ? *gp<u32>(p + count_offset) : *gp<u64>(p + count_offset));
+                if (f->type == Object::Fence) signal(f, *gp<u64>(p + 0x1E0));
     const u64 h = *gp<u64>(p + 0x160);
     const auto named = h ? ref_as<Semaphore>(h, pn::ObjType::Semaphore, s) : nullptr;
     const auto slot = std::move(t_self->frame_slot);
@@ -1100,12 +1147,11 @@ static NTSTATUS present_composed(u64 p, u32 flags, const std::shared_ptr<Object>
     auto f = new_frame(size_t(a.width) * a.height, last ? last->surface : 0, has);
     f->width = static_cast<i32>(a.width);
     f->height = static_cast<i32>(a.height);
-    // The program may have drawn only some rectangles (up to 16); the rest stays as it was.
-    const u32 dirty = g_config.build == 22621 ? 0x49C : 0x494;
+    // The program may have drawn only some rectangles {count@0x494, up to 16 of them}; the rest stays as it was.
     std::vector<Rect> parts{{0, 0, f->width, f->height}};
-    if (u32 n = *gp<u32>(p + dirty); n && n <= 16) {
+    if (u32 n = *gp<u32>(p + 0x494); n && n <= 16) {
         if (last && last->width == f->width && last->height == f->height && !last->pixels.empty()) {
-            parts.assign(gp<Rect>(p + dirty + 4), gp<Rect>(p + dirty + 4) + n);
+            parts.assign(gp<Rect>(p + 0x498), gp<Rect>(p + 0x498) + n);
             // What the memory has of the last one is not to be copied, nor what is drawn now, as all of a page that scrolls.
             Rect old = last->changed_since(has);
             for (auto& r : parts)
@@ -1409,15 +1455,14 @@ NTSYS(NtGdiDdDDIPresent) {
     }
     if (!(flags & 0x40)) to = Rect{0, 0, w->client().width(), w->client().height()};  // DstRectValid
     if (!(flags & 0x80)) from = Rect{0, 0, static_cast<i32>(a.width), static_cast<i32>(a.height)};  // SrcRectValid
-    // The flip token describes the colour beside a frame, its source rectangle, and its destination size.
-    const u32 source = g_config.build == 22621 ? 0x44C : 0x444;
-    const u32 reveal = g_config.build == 22621 ? 0x1E8 : 0x1E4;
+    // The token of a swap chain that flips: the colour beside the frame {r, g, b, a}@0x1E4, which is there only where the frame
+    // is not stretched to the window, the part of the texture that is the frame@0x444, and how large to show it@0x454.
     Rect beside{};
     if (!(flags & 0xC1) && !whole && *gp<u32>(p + 0x168) == 2) {
-        const Rect part = intersect(*gp<Rect>(p + source), from);
-        const i32 cx = *gp<i32>(p + source + 0x10), cy = *gp<i32>(p + source + 0x14);
+        const Rect part = intersect(*gp<Rect>(p + 0x444), from);
+        const i32 cx = *gp<i32>(p + 0x454), cy = *gp<i32>(p + 0x458);
         if (!part.empty()) from = part;
-        if (*gp<float>(p + reveal + 12) > 0 && cx > 0 && cy > 0) beside = to, to = Rect{0, 0, cx, cy};
+        if (*gp<float>(p + 0x1F0) > 0 && cx > 0 && cy > 0) beside = to, to = Rect{0, 0, cx, cy};
     }
     const bool direct_ok = gpu && has_win && !other_bits && beside.empty() &&
                            gpu_direct_supported() && !w->layered && !w->top()->sheer && !w->overlays && w->visible() &&
@@ -1443,7 +1488,7 @@ NTSYS(NtGdiDdDDIPresent) {
     b->dib_stride = other_bits ? static_cast<i32>(a.width * 4) : a.pitch;
     u32 color = 0xFF;
     if (beside.right > to.right || beside.bottom > to.bottom)
-        for (u32 i = 0; i < 3; ++i) color = color << 8 | static_cast<u32>(std::clamp(gp<float>(p + reveal)[i], 0.0f, 1.0f) * 255 + 0.5f);
+        for (u32 i = 0; i < 3; ++i) color = color << 8 | static_cast<u32>(std::clamp(gp<float>(p + 0x1E4)[i], 0.0f, 1.0f) * 255 + 0.5f);
     // By value: a frame that comes later is shown after this call has returned. src keeps its memory until then.
     auto show = [src, b, hwnd = w->hwnd, to, from, beside, color, rgba = rgba || was_direct, no_alpha = a.format == 88, flips = *gp<u32>(p + 0x168) == 2] {
         UserGuard lock;
@@ -1755,6 +1800,5 @@ std::vector<GpuProcessStats> gpu_stats_snapshot() {
     return out;
 }
 
-NTSYS(NtGdiDdDDISetContextInProcessSchedulingPriority) { return st::SUCCESS; }
 
 }  // namespace pn::win32k

@@ -110,18 +110,13 @@ void raise_exception(ucontext_t* uc, const ExceptionRecord& rec) {
         crash_ends(uc, "ended by an exception, with no room left on its stack:", rec.ExceptionCode, &rec);
         exit_process(rec.ExceptionCode);
     }
-    // 22621's dispatcher reads the exception record immediately after CONTEXT;
-    // newer dispatchers put the machine frame there first.
-    const bool older = g_config.build == 22621 || g_config.build == 22631;
-    const u64 record_offset = older ? 0x390 : 0x3B0;
-    const u64 machine_offset = older ? 0x430 : 0x390;
     std::memcpy(gp<void>(sp), &ctx, sizeof(ctx));
-    *gp<u64>(sp + machine_offset) = ctx.Sp;
-    *gp<u64>(sp + machine_offset + 8) = ctx.Pc;
-    std::memcpy(gp<void>(sp + record_offset), &rec, sizeof(rec));
+    *gp<u64>(sp + 0x390) = ctx.Sp;  // machine frame
+    *gp<u64>(sp + 0x398) = ctx.Pc;
+    std::memcpy(gp<void>(sp + 0x3B0), &rec, sizeof(rec));
     uc->uc_mcontext.sp = sp;
     uc->uc_mcontext.pc = g_ntdll.KiUserExceptionDispatcher;
-    uc->uc_mcontext.regs[0] = sp + record_offset;  // X0 = PEXCEPTION_RECORD
+    uc->uc_mcontext.regs[0] = sp + 0x3B0;  // X0 = PEXCEPTION_RECORD
     uc->uc_mcontext.regs[1] = sp;          // X1 = PCONTEXT
 }
 
@@ -549,11 +544,12 @@ void cpu_exception(ucontext_t* uc, Fault& f) {
             rec.NumberParameters = 2;
             rec.ExceptionInformation[0] = kind;
             rec.ExceptionInformation[1] = addr;
-            if (g_verbose >= 1)
+            const bool tell = log_again(pc);  // a program that looks where there is memory comes for each byte
+            if (tell)
                 logf("[exception] %s (%s %llx) at pc=%llx",
                      rec.ExceptionCode == st::DATATYPE_MISALIGNMENT ? "unaligned" : "access violation",
                      kind == 1 ? "write" : kind == 8 ? "execute" : "read", (unsigned long long)addr, (unsigned long long)pc);
-            if (g_verbose >= 1) {
+            if (tell) {
                 MemInfo m;
                 if (kind != 8 && AddressSpace::get().query(addr & ~0xFFFull, m))
                     logf("[exception]   there: %s from %llx, %llx bytes, protection %x, of %llx", m.State == MEM_COMMIT ? "memory" : m.State == MEM_RESERVE ? "reserved" : "nothing",

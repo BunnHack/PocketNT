@@ -44,6 +44,7 @@ struct IoCompletion : Object {
     u32 waiters = 0;  // threads blocked in a remove
     u64 window = 0;   // of a thread's message queue: hears of packets by a message
     bool told = false;  // it has, and has not looked yet
+    bool closed = false;  // a handle to it was, and no other one has been seen since
     bool waitable() const override { return true; }
     bool signaled(Thread*) const override { return !queue.empty(); }
 };
@@ -339,7 +340,10 @@ NTSTATUS remove_packets(Call& c, IoCompletion& port, u64 out, u32 max, u32* got,
             result = st::THREAD_IS_TERMINATING;
             break;
         }
-        if (factory && factory->shutdown) {
+        // A pool's workers wait for its factory, and go on without a handle to the port: files and timers still send packets there.
+        // For the others it ends with the last handle. They look for one here, as it can be copied while it is closed.
+        if (!factory && port.closed) port.closed = !handles().holds(&port);
+        if (factory ? factory->shutdown : port.closed) {
             result = 0x80;  // STATUS_ABANDONED: the worker ends
             break;
         }
@@ -388,6 +392,13 @@ void iocp_forget(Object* port, u64 key) {
     std::erase_if(static_cast<IoCompletion*>(port)->queue, [&](const Packet& p) { return p.key == key && !p.tag; });
 }
 
+void iocp_closed(Object* port) {
+    auto& p = *static_cast<IoCompletion*>(port);
+    std::lock_guard lk(wait_mutex());
+    p.closed = true;
+    for (u32 n = p.waiters; n; --n) wake_port(p);  // each wakes one
+}
+
 // ---- I/O completion ports ------------------------------------------------------------------
 
 NTSYS(NtCreateIoCompletion) {
@@ -398,30 +409,27 @@ NTSYS(NtCreateIoCompletion) {
 // CoreMessaging runs its work on a thread that also has windows. The thread's message queue gets a
 // completion port; when packets arrive there, a window of CoreMessaging's gets a message to look.
 //
-// Older CoreMessaging has a single completion port and no number output.
-static u64 init_messaging_port(Call& c, bool legacy) {
+// NtUserInitThreadCoreMessagingIocp2(window, number*) -> the port. A thread can have two: Windows' and a program's own CoreMessaging.
+NTSYS(NtUserInitThreadCoreMessagingIocp2) {
     auto port = std::make_shared<IoCompletion>();
     port->window = c.arg(0);
     u64 h = handles().insert(port, 0x1F0003);
     std::lock_guard lk(wait_mutex());
-    const u32 number = legacy || c.th->message_ports[0].expired() ? 0 : 1;
+    const u32 number = c.th->message_ports[0].expired() ? 0 : 1;
     c.th->message_ports[number] = port;
-    if (!legacy && c.arg(1)) *gp<u32>(c.arg(1)) = number;
+    if (c.arg(1)) *gp<u32>(c.arg(1)) = number;
     async().queues.push_back(port);
     kick();
     return h;
 }
 
-NTSYS(NtUserInitThreadCoreMessagingIocp) { return init_messaging_port(c, true); }
-NTSYS(NtUserInitThreadCoreMessagingIocp2) { return init_messaging_port(c, false); }
-
 // NtUserDrainThreadCoreMessagingCompletions2(window): hands the packets over. The key of each is the address of {u64 next, ...}: it goes
 // in front of the port's list, one of two after the first u64 of what Win32ClientInfo[61] points to.
-static u64 drain_messaging_port(Call& c, bool legacy) {
+NTSYS(NtUserDrainThreadCoreMessagingCompletions2) {
     const u64 lists = *gp<u64>(c.th->teb + 0x9E8);
     std::lock_guard lk(wait_mutex());
-    for (u32 i = 0; i < (legacy ? 1u : 2u); ++i)
-        if (auto q = std::static_pointer_cast<IoCompletion>(c.th->message_ports[i].lock()); q && (legacy || q->window == c.arg(0))) {
+    for (u32 i = 0; i < 2; ++i)
+        if (auto q = std::static_pointer_cast<IoCompletion>(c.th->message_ports[i].lock()); q && q->window == c.arg(0)) {
             for (const Packet& p : q->queue)
                 if (p.key && lists) *gp<u64>(p.key) = std::exchange(gp<u64>(lists)[1 + i], p.key);
             q->queue.clear();
@@ -429,9 +437,6 @@ static u64 drain_messaging_port(Call& c, bool legacy) {
         }
     return 1;
 }
-
-NTSYS(NtUserDrainThreadCoreMessagingCompletions) { return drain_messaging_port(c, true); }
-NTSYS(NtUserDrainThreadCoreMessagingCompletions2) { return drain_messaging_port(c, false); }
 
 NTSYS(NtOpenIoCompletion) {
     std::u16string path;
