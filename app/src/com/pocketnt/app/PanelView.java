@@ -211,6 +211,8 @@ final class PanelView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        flushClick();
+        flushVirtualClick();
         getViewTreeObserver().removeOnPreDrawListener(awaits);  // the window goes on with something else
         super.onDetachedFromWindow();
     }
@@ -532,6 +534,10 @@ final class PanelView extends View {
     private VelocityTracker speed;
     private final OverScroller fling;
     private float flungX, flungY;
+    private static final int CLICK_HOLD_MS = 45;
+    private int clickUpX, clickUpY;
+    private boolean clickPending;
+    private final Runnable releaseClick = this::flushClick;
     private final Runnable longPress = this::onLongPress;
     private final Runnable decide = this::decide;
 
@@ -556,7 +562,15 @@ final class PanelView extends View {
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
 
+    private void flushClick() {
+        if (!clickPending) return;
+        removeCallbacks(releaseClick);
+        clickPending = false;
+        if (link != null) link.pointer(clickUpX, clickUpY, 0);
+    }
+
     private void press(float x, float y, int buttons) {
+        flushClick();
         link.pointer((int) toDesktopX(x), (int) toDesktopY(y), buttons);
     }
 
@@ -735,8 +749,16 @@ final class PanelView extends View {
         }
     }
 
+    // Hold synthetic taps briefly so games that poll button state once per frame see the press.
     private void click(float x, float y, int button) {
-        link.click((int) toDesktopX(x), (int) toDesktopY(y), button);
+        flushClick();
+        int dx = (int) toDesktopX(x), dy = (int) toDesktopY(y);
+        link.pointer(dx, dy, 0);
+        link.pointer(dx, dy, button);
+        clickUpX = dx;
+        clickUpY = dy;
+        clickPending = true;
+        postDelayed(releaseClick, CLICK_HOLD_MS);
     }
 
     private void tap(float x, float y) {
@@ -1273,6 +1295,7 @@ final class PanelView extends View {
             return;
         }
         if (!on) releaseVirtualMouse();
+        else flushClick();
         mouseMode = on;
         if (persist) getContext().getSharedPreferences("app", Context.MODE_PRIVATE).edit().putBoolean("mouse mode", on).apply();
         removeCallbacks(longPress);
@@ -1361,6 +1384,7 @@ final class PanelView extends View {
 
     /** Moves the pointer by a finger's travel in the view; faster fingers go further. */
     private void moveCursorBy(float dx, float dy) {
+        flushVirtualClick();
         Bitmap b = shown;
         if (b == null || link == null) return;
         updateDst();
@@ -1458,20 +1482,45 @@ final class PanelView extends View {
         postDelayed(matchKeyboard, 250);
     }
 
+    private int virtualClickBit;
+    private final Runnable releaseVirtualClick = this::flushVirtualClick;
+
+    private void flushVirtualClick() {
+        if (virtualClickBit == 0) return;
+        removeCallbacks(releaseVirtualClick);
+        int bit = virtualClickBit;
+        virtualClickBit = 0;
+        if ((virtualButtons & bit) != 0) {
+            virtualButtons &= ~bit;
+            if (link != null) sendCursor();
+            invalidate();
+        }
+    }
+
     private void virtualClick(int bit) {
+        flushVirtualClick();
         ensureCursor();
         pulseCursor();
-        int before = virtualButtons;
-        virtualButtons = before | bit;
+        if ((virtualButtons & bit) != 0) {
+            int before = virtualButtons;
+            virtualButtons = before | bit;
+            sendCursor();
+            virtualButtons = before;
+            sendCursor();
+            invalidate();
+            return;
+        }
+        virtualButtons |= bit;
         sendCursor();
-        virtualButtons = before;
-        sendCursor();
+        virtualClickBit = bit;
+        postDelayed(releaseVirtualClick, CLICK_HOLD_MS);
         invalidate();
     }
 
     /** A button the dock holds down: 1 left, 2 right, 4 middle. */
     void mouseButtonDown(int bit) {
         if (!mouseMode) return;
+        flushVirtualClick();
         ensureCursor();
         virtualButtons |= bit;
         pulseCursor();
@@ -1480,6 +1529,7 @@ final class PanelView extends View {
     }
 
     void mouseButtonUp(int bit) {
+        flushVirtualClick();
         if ((virtualButtons & bit) == 0) return;
         virtualButtons &= ~bit;
         sendCursor();
@@ -1506,6 +1556,8 @@ final class PanelView extends View {
     }
 
     private void releaseVirtualMouse() {
+        removeCallbacks(releaseVirtualClick);
+        virtualClickBit = 0;
         removeCallbacks(mLongPress);
         removeCallbacks(mTwoLongPress);
         removeCallbacks(clickAfterAll);
@@ -2197,6 +2249,7 @@ final class PanelView extends View {
     void releaseKeys() {
         for (int vk : held.values()) link.key(vk, false);
         held.clear();
+        flushClick();
         releaseVirtualMouse();
     }
 
