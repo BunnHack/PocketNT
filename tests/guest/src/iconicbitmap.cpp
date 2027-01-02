@@ -15,7 +15,26 @@ static HBITMAP picture(int width, int height, int bits, bool clear) {
 
 static void show(const char* what, HRESULT r) { std::printf("%s: %08lx\n", what, static_cast<unsigned long>(r)); }
 
+// Which of the two attributes it takes
+static void asked(const char* what, int first, int second) {
+    HWND w = CreateWindowExW(0, L"STATIC", L"iconicbitmap", WS_OVERLAPPEDWINDOW, 50, 50, 300, 200, nullptr, nullptr, nullptr, nullptr);
+    HBITMAP b = picture(64, 48, 32, false);
+    BOOL on = TRUE;
+    for (int a : {first, second})
+        if (a) std::printf("%s: %08lx, ", what, static_cast<unsigned long>(DwmSetWindowAttribute(w, a, &on, sizeof on)));
+    std::printf("%s: thumbnail %08lx, ", what, static_cast<unsigned long>(DwmSetIconicThumbnail(w, b, 0)));
+    std::printf("preview %08lx, ", static_cast<unsigned long>(DwmSetIconicLivePreviewBitmap(w, b, nullptr, 0)));
+    std::printf("over %08lx\n", static_cast<unsigned long>(DwmInvalidateIconicBitmaps(w)));
+    on = FALSE;
+    if (first) DwmSetWindowAttribute(w, first, &on, sizeof on), std::printf("  not any more: thumbnail %08lx\n", static_cast<unsigned long>(DwmSetIconicThumbnail(w, b, 0)));
+    DestroyWindow(w);
+}
+
 int main() {
+    asked("neither", 0, 0);
+    asked("always the program's", DWMWA_FORCE_ICONIC_REPRESENTATION, 0);
+    asked("has one", DWMWA_HAS_ICONIC_BITMAP, 0);
+    asked("both", DWMWA_HAS_ICONIC_BITMAP, DWMWA_FORCE_ICONIC_REPRESENTATION);
     HWND w = CreateWindowExW(0, L"STATIC", L"iconicbitmap", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 50, 50, 300, 200, nullptr, nullptr, nullptr, nullptr);
     HBITMAP small = picture(64, 48, 32, false), clear = picture(64, 48, 32, true), large = picture(4000, 3000, 32, false), plain = picture(64, 48, 24, false);
     show("thumbnail before it is asked for", DwmSetIconicThumbnail(w, small, 0));
