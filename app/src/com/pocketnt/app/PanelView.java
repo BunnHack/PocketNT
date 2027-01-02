@@ -1032,11 +1032,19 @@ final class PanelView extends View {
      * phone has sent one before: then Back is a button at the side of the mouse, which does nothing.
      */
     boolean backOfMouse(KeyEvent e) {
-        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || !e.isFromSource(InputDevice.SOURCE_MOUSE) || fromKeyboard(e)) return false;
+        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || !ofMouse(e) || fromKeyboard(e)) return false;
         if (link == null || rightSeen || e.getRepeatCount() > 0) return true;
         rightIsBack = e.getAction() == KeyEvent.ACTION_DOWN;
-        link.pointer(mouseX, mouseY, rightIsBack ? 2 : 0);
+        if (hasPointerCapture()) moveCaptured(0, 0, virtualButtons & ~2 | (rightIsBack ? 2 : 0));
+        else link.pointer(mouseX, mouseY, rightIsBack ? 2 : 0);
         return true;
+    }
+
+    /** One that is captured has another source, and some phones call such a key one of a keyboard: then its device tells. */
+    private static boolean ofMouse(KeyEvent e) {
+        InputDevice d = e.getDevice();
+        return e.isFromSource(InputDevice.SOURCE_MOUSE) || e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+                || d != null && !d.isVirtual() && d.supportsSource(InputDevice.SOURCE_MOUSE);
     }
 
     // ---- A mouse or trackpad that is captured ----
