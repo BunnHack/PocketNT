@@ -61,6 +61,22 @@ final class Programs {
         OPENSSH,
     };
 
+    /** Microsoft's Office as web pages, where a free account can edit: Edge, or else Chrome, shows each in a window of its own. */
+    private static final Program[] WEB = {
+        web("Word", R.string.program_documents, "https://word.cloud.microsoft/"),
+        web("Excel", R.string.program_tables, "https://excel.cloud.microsoft/"),
+        web("PowerPoint", R.string.program_slides, "https://powerpoint.cloud.microsoft/"),
+    };
+
+    private static Program web(String name, int what, String address) {
+        return new Program(null, name, what, null, null, 0, 0, null, address);
+    }
+
+    private static final String[][] BROWSERS = {
+        {"Microsoft Edge", "Program Files (x86)/Microsoft/Edge/Application/msedge.exe"},
+        {"Google Chrome", "Program Files/Google/Chrome/Application/chrome.exe"},
+    };
+
     private final PanelActivity a;
     private final File root;
     private volatile boolean cancelled;
@@ -92,6 +108,7 @@ final class Programs {
         List<Program> of = new ArrayList<>();  // null for a heading
         list(R.string.programs_basics, BASICS, rows, of);
         list(R.string.programs_everyday, EVERYDAY, rows, of);
+        list(R.string.programs_web, WEB, rows, of);
         new AlertDialog.Builder(a).setTitle(R.string.bar_programs).setAdapter(new Rows(a, rows, of), (d, i) -> ask(of.get(i), null))
                 .setNegativeButton(R.string.close, null).show();
     }
@@ -101,7 +118,7 @@ final class Programs {
         of.add(null);
         for (Program p : programs) {
             rows.add(MainActivity.twoLines(a.getString(p.what),
-                    p.name + " \u00b7 " + (has(p) ? a.getString(R.string.program_there) : a.getString(R.string.program_size, p.mb))));
+                    p.id == null ? p.name : p.name + " \u00b7 " + (has(p) ? a.getString(R.string.program_there) : a.getString(R.string.program_size, p.mb))));
             of.add(p);
         }
     }
@@ -150,7 +167,22 @@ final class Programs {
         }
     }
 
+    private void open(Program p) {
+        for (String[] b : BROWSERS) {
+            if (!new File(root, b[1]).isFile()) continue;
+            new AlertDialog.Builder(a).setTitle(p.name).setMessage(a.getString(R.string.program_web_about, b[0]))
+                    .setPositiveButton(R.string.open_button, (d, w) -> a.launch("C:\\" + b[1].replace('/', '\\') + "\t--app=" + p.address))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
+        ask(BASICS[0], null);  // Chrome: without a browser there is nothing to show it in
+    }
+
     private void ask(Program p, Runnable then) {
+        if (p.id == null) {
+            open(p);
+            return;
+        }
         String from = Newest.host(p.id, p.address);
         new AlertDialog.Builder(a).setTitle(p.name).setMessage(a.getString(R.string.program_about, from, p.mb, p.needs))
                 .setPositiveButton(has(p) ? R.string.program_again : R.string.program_get, (d, w) -> get(p, then))

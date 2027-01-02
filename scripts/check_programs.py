@@ -20,7 +20,7 @@ def programs():
     seven = dict(re.findall(r'String (\w+) = "([^"]+)"', (APP / "SevenZip.java").read_text(encoding="utf-8")))
     text = (APP / "Programs.java").read_text(encoding="utf-8")
     found = re.findall(r'new Program\("\w+", "([^"]+)",[^;]*?(\d+), \d+, (null|"\w+"|SevenZip\.SHA256),\s*("[^"]+"|SevenZip\.ADDRESS)\)', text)
-    if not found or len(found) != text.count("new Program("):
+    if not found or len(found) != text.count("new Program(\""):
         sys.exit("Programs.java is not as this script expects it")
     value = {"null": None, "SevenZip.SHA256": seven["SHA256"], "SevenZip.ADDRESS": seven["ADDRESS"]}
     return [(name, int(mb), value.get(sha, sha.strip('"')), value.get(url, url.strip('"'))) for name, mb, sha, url in found]

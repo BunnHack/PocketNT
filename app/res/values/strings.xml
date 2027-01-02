@@ -282,6 +282,11 @@
     <string name="programs_everyday">Everyday tools</string>
     <string name="program_find">Find files by their name</string>
     <string name="program_ssh">Connect to another computer over SSH</string>
+    <string name="programs_web">Office on the web</string>
+    <string name="program_documents">Write documents</string>
+    <string name="program_tables">Spreadsheets</string>
+    <string name="program_slides">Presentations</string>
+    <string name="program_web_about">This is Microsoft\'s web version. %1$s shows it in a window of its own. A free Microsoft account is enough to edit; it needs the internet and keeps your documents in OneDrive.</string>
     <string name="program_there">installed</string>
     <string name="program_size">%1$d MB</string>
     <string name="program_about">It is downloaded from %1$s (about %2$d MB) and then installed in Windows. Installing needs up to %3$d MB of free space; part of it is free again afterwards.</string>

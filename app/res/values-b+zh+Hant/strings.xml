@@ -226,6 +226,11 @@
     <string name="program_video">播放影片和音樂</string>
     <string name="program_text">撰寫和編輯文字</string>
     <string name="program_archives">開啟 ZIP 和其他壓縮檔</string>
+    <string name="programs_web">網頁版 Office</string>
+    <string name="program_documents">撰寫文件</string>
+    <string name="program_tables">試算表</string>
+    <string name="program_slides">簡報</string>
+    <string name="program_web_about">這是微軟的網頁版，在 %1$s 裡以單獨的視窗開啟。用免費的微軟帳號就能編輯；需要連上網路，文件儲存在 OneDrive。</string>
     <string name="program_there">已安裝</string>
     <string name="program_size">%1$d MB</string>
     <string name="program_about">程式會從 %1$s 下載（約 %2$d MB），然後安裝到 Windows。安裝時最多需要 %3$d MB 的可用空間，完成後會釋出一部分。</string>

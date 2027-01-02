@@ -18,6 +18,9 @@ the desktop and in Start. It is the newest version: Google has it always at the 
 [Scoop](https://scoop.sh), a package manager for Windows, have the address of the maker's file for ARM64 and its SHA-256. Without them the app
 takes the version it knows. Nothing installed this way updates itself: install it again for a newer one.
 
+From 0.6.6 on the list also has **Word, Excel and PowerPoint on the web**. Edge, or else Chrome, shows each in a window of its own. A free
+Microsoft account is enough to edit, and the documents are kept in OneDrive.
+
 ## With windows
 
 | Program | Version | What to get |
