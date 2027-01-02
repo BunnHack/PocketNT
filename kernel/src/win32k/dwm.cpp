@@ -50,6 +50,11 @@ u32 dwm_request(u64 data, u32 len) {
             return 0;
         }
         case 0x4000001B: return 0;  // DwmDefWindowProc: the mouse left
+        // DwmSetIconicThumbnail and DwmSetIconicLivePreviewBitmap {function, hwnd:64, width, height, ...}, with the pixels in a view, and
+        // DwmInvalidateIconicBitmaps {function, hwnd:64}: a picture for the taskbar to show of the window. Ours shows the window itself.
+        case 0x4000003A:
+        case 0x4000003D:
+        case 0x4000003E: return len >= 0x0C && window(*gp<u64>(data + 4)) ? 0 : kInvalid;
     }
     if (g_verbose >= 1) {
         char text[9 * 20 + 1] = {};

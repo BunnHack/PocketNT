@@ -245,6 +245,7 @@ if command -v zig >/dev/null; then
     guest gl_late -lgdi32 -luser32
     guest gl_cache -lopengl32 -lgdi32 -luser32
     guest vk_draw
+    guest iconicbitmap -ldwmapi -lgdi32 -luser32
     guest workgroup -lnetapi32
     guest sectiontail
     guest clock -lapi-ms-win-core-realtime-l1-1-1
