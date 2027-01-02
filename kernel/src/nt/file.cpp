@@ -181,7 +181,8 @@ NTSTATUS errno_status(int e) {
         case ENOTDIR: return st::OBJECT_PATH_NOT_FOUND;
         case EEXIST: return st::OBJECT_NAME_COLLISION;
         case EACCES:
-        case EPERM: return st::ACCESS_DENIED;
+        case EPERM:
+        case EBADF: return st::ACCESS_DENIED;  // the last: read through a handle that only writes, or the other way round
         case EISDIR: return st::FILE_IS_A_DIRECTORY;
         case ENOTEMPTY: return st::DIRECTORY_NOT_EMPTY;
         case EXDEV: return st::NOT_SAME_DEVICE;  // to another drive: programs copy it then
@@ -489,8 +490,9 @@ NTSYS(NtWriteFile) {
     NTSTATUS s;
     auto f = file_of(c.arg(0), s);
     if (!f) return s;
-    u64 buf = c.arg(5);
+    static char nothing;
     u32 len = c.arg32(6);
+    u64 buf = len ? c.arg(5) : reinterpret_cast<u64>(&nothing);  // Windows does not look at the address of no bytes, Linux does
     u64 off_ptr = c.arg(7);
     ssize_t n;
     if (f->dev == Device::Afd) return afd_read_write(c, f, true);
