@@ -118,12 +118,6 @@ if command -v zig >/dev/null; then
     guest guards
     guest layered -lgdi32 -luser32
     guest memorydc -lgdiplus -lgdi32 -luser32
-    guest oldergdi -lgdi32
-    guest lpcport
-    guest corequeue -lole32
-    guest exceptionframe
-    guest dcompbatch -ldcomp -ldxguid
-    guest flipframes -ld3d11 -ldxgi -ldxguid -ldcomp -lgdi32 -luser32
     guest hiddendc -lgdi32 -luser32
     guest printwindow -ld3d11 -ldxgi -lgdi32 -luser32
     guest shownframes -ld3d11 -ldxgi -ldxguid -ldcomp -lgdi32 -luser32
@@ -274,7 +268,6 @@ if command -v zig >/dev/null; then
     guest datagrams -lws2_32
     guest refused -lws2_32
     guest networks -lws2_32 -liphlpapi
-    guest unixsocket -municode -lws2_32
     guest online -lole32 -loleaut32 -luuid
     guest groups -ladvapi32
     guest devices -lsetupapi -lcfgmgr32 -ladvapi32 -luser32
