@@ -61,6 +61,7 @@ const char* const kParts[] = {
     "Windows/System32/config/SAM", "Windows/System32/config/SECURITY",
     // Installers ask the Windows Update Agent whether Windows waits for a restart. It ends the program if these are missing.
     "Windows/UUS/uusp.json", "Windows/UUS/{cpu}/UusBrain.dll", "Windows/UUS/{cpu}/wuapicore.dll", "Windows/UUS/{cpu}/wupscore.dll",
+    "Windows/UUS/{cpu}/usosvcimpl.dll", "Windows/UUS/{cpu}/updatepolicycore.dll",
     "Windows/UUS/{cpu}/wutrust.dll", "Windows/UUS/{cpu}/en-US/wuapicore.dll.mui", "Windows/UUS/{cpu}/{lang}/wuapicore.dll.mui",
     "ProgramData/Microsoft/Windows/Start Menu"};
 // Text that is spoken: the libraries and the voices of the edition's language. What Windows needs to understand speech stays out.
