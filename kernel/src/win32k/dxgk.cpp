@@ -571,6 +571,25 @@ NTSYS(NtDxgkEnumProcesses) {
 // --- the display configuration (wingdi.h, DISPLAYCONFIG_*): one path, from the adapter's source 0
 // to its target 0 ---
 
+// DispBroker creates an unnamed display manager before it queries the
+// local display. The handle belongs to this process and is closed by NtClose.
+struct DisplayManager : pn::Object {
+    DisplayManager() : pn::Object(pn::ObjType::Other) { kind = "display manager"; }
+};
+NTSYS(NtGdiDdDDIDispMgrCreate) {
+    auto& vm = AddressSpace::get();
+    const u64 p = c.arg(0);
+    if (!vm.readable(p, 16) || !vm.writable(p + 16, 8)) return st::ACCESS_VIOLATION;
+    const u64 attrs = *gp<u64>(p);
+    if (attrs) {
+        if (!vm.readable(attrs, 48)) return st::ACCESS_VIOLATION;
+        if (*gp<u32>(attrs) != 48 || *gp<u64>(attrs + 16)) return st::NOT_SUPPORTED;
+    }
+    if (*gp<u32>(p + 12) & ~1u) return st::NOT_SUPPORTED;
+    *gp<u64>(p + 16) = handles().insert(std::make_shared<DisplayManager>(), *gp<u32>(p + 8));
+    return st::SUCCESS;
+}
+
 // NtUserGetDisplayConfigBufferSizes(flags, paths*): user32 makes the number of modes of it
 NTSYS(NtUserGetDisplayConfigBufferSizes) {
     if (!c.arg(1)) return st::INVALID_PARAMETER;

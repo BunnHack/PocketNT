@@ -31,7 +31,7 @@ if [ ${#names[@]} -eq 0 ]; then
         n=$(basename "$f" .cmd)
         [[ $n == _* ]] && continue  # helpers that tests call
         [[ $n == imagecow && -z "${X86:-}" ]] && continue  # PE32 image data
-        [[ -n "${X86:-}" && ( $n == atomics || $n == answers || $n == manufacturing || $n == appxgraph || $n == ctxwhere || $n == dxgpriority ) ]] && continue  # these know 64-bit processors, structures and DLLs only
+        [[ -n "${X86:-}" && ( $n == atomics || $n == answers || $n == manufacturing || $n == appxgraph || $n == ctxwhere || $n == dxgpriority || $n == dispmgr ) ]] && continue  # these know 64-bit processors, structures and DLLs only
         [ -f "tests/guest/$n.expected" ] || [ $update = 1 ] || continue
         names+=("$n")
     done
@@ -78,6 +78,7 @@ if command -v zig >/dev/null; then
     mkdir -p build/guest/x64 build/guest/x86
     guest graphics -ldwmapi -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -ld3dcompiler_47 -luser32 -lgdi32
     guest hardware -ldxgi -ladvapi32 -lntdll
+    [ -n "${X86:-}" ] || guest dispmgr -luser32
     [ -n "${X86:-}" ] || guest manufacturing
     guest limits
     guest sixteen -ld3d11 -ldxgi -luser32 -lgdi32
