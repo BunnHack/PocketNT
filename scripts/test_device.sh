@@ -163,6 +163,7 @@ if command -v zig >/dev/null; then
     guest shorter
     guest appendwriters
     guest nobytes
+    guest mapaccess
     guest assemblies tests/guest/src/assemblies.rc
     guest regfree -lole32 -loleaut32 -luuid tests/guest/src/regfree.rc
     guest winrtclasses

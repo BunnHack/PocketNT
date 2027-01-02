@@ -1815,6 +1815,11 @@ static bool decoder_image_allowed(std::u16string_view path, const std::string& h
     return !path.ends_with(u"\\SYSTEM32\\MSMPEG2VDEC.DLL");
 }
 
+// What a file has to be opened for, to be mapped with this protection: FILE_READ_DATA, FILE_WRITE_DATA, FILE_EXECUTE.
+static u32 mapping_needs(u32 prot) {
+    return (prot & 0xEE ? 0x1 : 0) | (prot & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE) ? 0x2 : 0) | (prot & 0xF0 ? 0x20 : 0);
+}
+
 static NTSTATUS create_section(Call& c, u64 handle_out, u32 access, u64 attrs, u64 size_ptr, u32 prot,
                                u32 alloc_attrs, u64 file_handle) {
     std::shared_ptr<Section> sec;
@@ -1822,6 +1827,7 @@ static NTSTATUS create_section(Call& c, u64 handle_out, u32 access, u64 attrs, u
         NTSTATUS s;
         auto f = file_of(file_handle, s);
         if (!f) return s;
+        if (mapping_needs(prot) & ~file_rights(f->access)) return st::ACCESS_DENIED;
         if (!disc_fill(f->host_path)) return 0xC0000006 /* STATUS_IN_PAGE_ERROR */;
         sec = std::make_shared<Section>();
         sec->image = true;
@@ -1858,6 +1864,7 @@ static NTSTATUS create_section(Call& c, u64 handle_out, u32 access, u64 attrs, u
             NTSTATUS s;
             auto f = file_of(file_handle, s);
             if (!f) return s;
+            if (mapping_needs(prot) & ~file_rights(f->access)) return st::ACCESS_DENIED;
             if (!disc_fill(f->host_path)) return 0xC0000006 /* STATUS_IN_PAGE_ERROR */;
             struct stat sb;
             if (fstat(f->fd, &sb) != 0) return errno_status(errno);
