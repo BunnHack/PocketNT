@@ -251,6 +251,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `drivers` | The driver store refuses a package that is not signed, for that, also when its service has ended before, and at once when that is disabled; and the database that Windows keeps it in |
 | `textures` | Textures that two devices of a program share: with handles, numbers, keyed mutexes and fences, with WARP and with the GPU |
 | `rows` | Textures that the processor maps: rows at multiples of 64 bytes, and every byte in its place |
+| `released` | Buffers that a shader has read and that the program then releases, without ever flushing: their memory comes back, and the results are right |
 | `video` | A Direct3D device for video, and what 11.1 added: part of a view cleared, constants from an offset |
 | `ansiclip` | The UI font for ANSI captions and complete characters in a short text buffer; exercise double-byte boundaries on Chinese, Japanese or Korean Windows |
 | `textscale` | Text under a world transform that enlarges, as Qt draws it |
