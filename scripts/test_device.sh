@@ -405,8 +405,8 @@ for n in "${names[@]}"; do
         fi
         args=
         if [ "$n" = cards ]; then  # a card is a folder of the host; the test takes it out and puts it in again through Z:
-            args="--drive F=$PNT_DIR/card=Card"
-            adb shell "rm -rf $PNT_DIR/card $PNT_DIR/card.out && mkdir $PNT_DIR/card && echo $PNT_DIR >$PNT_DIR/rootfs/t/cards.txt" </dev/null
+            args="--drive F=$PNT_DIR/card=Card --card G=$PNT_DIR/cardG"
+            adb shell "rm -rf $PNT_DIR/card $PNT_DIR/card.out $PNT_DIR/cardG $PNT_DIR/stick $PNT_DIR/stick.out && mkdir $PNT_DIR/card $PNT_DIR/cardG $PNT_DIR/stick && ln -s ../stick $PNT_DIR/cardG/at.new && echo Stick >$PNT_DIR/cardG/label.new && echo $PNT_DIR >$PNT_DIR/rootfs/t/cards.txt" </dev/null
         fi
         [ "$n" = substitute ] && env+=" POCKETNT_KEYBOARD=00000409,0000042a=00000409"
         [ "$n" = loadlayout ] && env+=" POCKETNT_KEYBOARD=00000409"

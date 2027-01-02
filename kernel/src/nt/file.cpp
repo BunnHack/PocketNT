@@ -1072,7 +1072,7 @@ NTSYS(NtQueryVolumeInformationFile) {
         case 1: {  // FileFsVolumeInformation
             const Volume* v = volume_of(f->host_path);
             const auto disc = v && v->optical ? disc_info() : std::nullopt;
-            std::u16string label = disc ? disc->label : v ? v->label : u"";
+            std::u16string label = disc ? disc->label : v ? v->label_now() : u"";
             n = 0x12 + static_cast<u32>(label.size() * 2);
             if (len < 0x12) return st::INFO_LENGTH_MISMATCH;
             std::memset(gp<void>(buf), 0, std::min(len, n));
