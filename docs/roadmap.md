@@ -428,7 +428,8 @@ Found while 0.6.5 was made:
 - A write of no bytes could fail ([#1595](https://github.com/everettjf/PocketNT/issues/1595)): repaired; whether VS Code's Settings Sync works with it is not known yet.
 - QQ's video calls stay black on both sides, though the camera runs and gives pictures ([#980](https://github.com/everettjf/PocketNT/issues/980)).
 - *Open with > Always* keeps the picture that a type of file had, also where it had none, so documents of WPS look like unknown files ([#1599](https://github.com/everettjf/PocketNT/issues/1599)).
-- Firefox's hardware decoding shifts the colors of the whole window on an Adreno 810 ([#1597](https://github.com/everettjf/PocketNT/issues/1597)). Some 3D objects of a Steam game are drawn wrong ([#1572](https://github.com/everettjf/PocketNT/issues/1572)).
+- Firefox's hardware decoding exchanges red and blue in the whole window on an Adreno 810, and the video stays black ([#1597](https://github.com/everettjf/PocketNT/issues/1597)). A likely cause of the colors is repaired: a
+  frame that was read back later than a second. The log also has the composition holding the lock of all windows for seconds, and a Vulkan process that does not answer. Some 3D objects of a Steam game are drawn wrong ([#1572](https://github.com/everettjf/PocketNT/issues/1572)).
 - A program that asks for the list of printers where there are none gets an error instead of an empty list ([#1583](https://github.com/everettjf/PocketNT/issues/1583)).
 - Arke, a file manager, was said to work no more. It opens on both phones with 0.6.5 and with what comes, and is in the comparison of versions now; the phone and a log of whoever saw it are missing.
 - Firefox for x64 on Linux: its child processes use up their stack ([#1449](https://github.com/everettjf/PocketNT/issues/1449)).
