@@ -55,6 +55,13 @@ static u32 times_written(const char* text, int n) {
     return now & 0xFFFF;
 }
 
+bool log_again(unsigned long long where) {
+    if (g_verbose != 1 || log_limit() <= 0) return g_verbose >= 1;
+    const u32 times = times_written(reinterpret_cast<const char*>(&where), sizeof where);
+    if (times == kSameLine) logf("[log] %llx: %u times, not written again", static_cast<unsigned long long>(where), times);
+    return times < kSameLine;
+}
+
 static void vlog(const char* fmt, va_list ap) {
     char buf[2048];
     std::memcpy(buf, g_log_prefix, g_log_prefix_len);

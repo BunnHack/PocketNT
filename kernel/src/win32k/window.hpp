@@ -106,6 +106,7 @@ struct Window {
     // DwmEnableBlurBehindWindow: what is behind it shows through as its picture has it, whose colours are multiplied by alpha. Not
     // through the frame, and not where it has glass.
     bool sheer = false;
+    bool gives_picture = false;  // DWMWA_HAS_ICONIC_BITMAP: the program has pictures of it for the taskbar
     bool by_alpha() const { return sheer && !glass; }
     u64 menu = 0;              // HMENU of a top-level window
     u64 sysmenu = 0;           // its copy of the system menu, once asked for

@@ -5,6 +5,7 @@ crashlog      is about PocketNT's own list of crashes
 captured      nobody is at the keyboard of GitHub's Windows, and its mouse does not move
 clip          nobody is at the keyboard of GitHub's Windows, and its mouse does not move
 closing       nobody is at the keyboard of GitHub's Windows, and its mouse does not move
+dragtaken     nobody is at the keyboard of GitHub's Windows, and its mouse does not move
 handover      nobody is at the keyboard of GitHub's Windows, and its mouse does not move
 hotkeys       nobody is at the keyboard of GitHub's Windows, and its mouse does not move
 hung          nobody is at the keyboard of GitHub's Windows, and its mouse does not move
