@@ -136,6 +136,7 @@ bool duplicate_frame(const std::shared_ptr<Object>& mutex, u64 key, i64 left, NT
             if (screen_w() != d->width || screen_h() != d->height) return d->lost = true;  // it hears so when it asks about the frame
             const u64 now = now_ms();
             // The screen is not composed while nobody looks at it: what changed before this is not in its picture yet.
+            all.direct_watched = now;  // frames that go to the display directly are to be in their windows too
             if (all.captured_until.exchange(now + 1000) < now) damage(Rect{0, 0, screen_w(), screen_h()});
             if (const u64 number = screen_frames() + 1; number != d->number) {
                 if (take_picture(*d)) d->presented = performance_counter(), d->pictures = d->number ? u32(number - d->number) : 1;
