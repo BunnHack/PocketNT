@@ -20,7 +20,8 @@ static void asked(const char* what, int first, int second) {
     HWND w = CreateWindowExW(0, L"STATIC", L"iconicbitmap", WS_OVERLAPPEDWINDOW, 50, 50, 300, 200, nullptr, nullptr, nullptr, nullptr);
     HBITMAP b = picture(64, 48, 32, false);
     BOOL on = TRUE;
-    for (int a : {first, second})
+    const int both[] = {first, second};
+    for (int a : both)
         if (a) std::printf("%s: %08lx, ", what, static_cast<unsigned long>(DwmSetWindowAttribute(w, a, &on, sizeof on)));
     std::printf("%s: thumbnail %08lx, ", what, static_cast<unsigned long>(DwmSetIconicThumbnail(w, b, 0)));
     std::printf("preview %08lx, ", static_cast<unsigned long>(DwmSetIconicLivePreviewBitmap(w, b, nullptr, 0)));
