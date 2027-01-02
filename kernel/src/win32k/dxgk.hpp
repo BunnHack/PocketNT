@@ -45,6 +45,7 @@ struct Object {
     u64 locked = 0;            // of one: which Lock the last of it was
     bool monitored = false;    // a fence: calls give an array with its values
     u32 pending = 0;  // of a context: work given to WARP's threads that is not done
+    i32 in_process_priority = 0;  // D3DKMT: 0 (normal), 1 (preferred within this process); with g_mu held
     bool queued = false;     // a context of the later driver model, with
     std::deque<Work> work;
     std::vector<u32> parts;  // of a resource: its allocations
