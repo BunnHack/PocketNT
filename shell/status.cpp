@@ -1012,8 +1012,8 @@ static void draw_popup() {
     // Footer separator
     c.fill({0, l.footer.top, l.w, l.footer.top + 1}, ui::kBorder);
 
-    // Bottom-left: clickable Battery icon + percentage & status (shows 0% + No battery detected when missing)
-    {
+    // Bottom-left: clickable Battery icon + percentage & status (Windows 11 style!)
+    if (g_now.battery >= 0) {
         if (g_hover == kHitBatFooter) c.round(l.bat_footer, px(6), ui::kHover);
         RECT bi{l.bat_footer.left + px(4), l.bat_footer.top, l.bat_footer.left + px(30), l.bat_footer.bottom};
         draw_battery_icon(c, bi, g_now.battery, g_now.charging, g_now.battery_saver, g_hover == kHitBatFooter ? ui::kHover : ui::kPanel);
@@ -1335,11 +1335,13 @@ bool refresh() {
 
 int width(Room room) {
     if (room == Room::Little) return px(10) + px(24);
-    return px(10) + px(25) + px(25) + px(25) + (room == Room::Much ? px(34) : 0);
+    int w = px(10) + px(25) + px(25);  // the network and the volume
+    if (g_now.battery >= 0) w += px(25) + (room == Room::Much ? px(34) : 0);
+    return w;
 }
 
 int height_vertical() {
-    return px(8) + px(24) + px(24) + px(26);
+    return px(8) + px(24) + px(24) + (g_now.battery >= 0 ? px(26) : 0);
 }
 
 int height_vertical_wide() { return px(44); }
@@ -1352,11 +1354,13 @@ void draw_vertical_wide(Canvas &c, const RECT &r, bool hover) {
     if (g_shown || hover) {
         c.round({r.left + px(4), r.top + px(2), r.right - px(4), r.bottom - px(2)}, px(6), bg);
     }
-    const int cw = std::max<int>(1, (r.right - r.left - px(12)) / 3);
+    const bool has_battery = g_now.battery >= 0;
+    const int cw = std::max<int>(1, (r.right - r.left - px(12)) / (has_battery ? 3 : 2));
     const int x0 = r.left + px(6);
     draw_net_icon(c, {x0, r.top, x0 + cw, r.bottom}, g_now.net, g_now.net_bars, 15);
     c.symbol(volume_glyph(g_now.volume, g_now.muted), {x0 + cw, r.top, x0 + 2 * cw, r.bottom},
              g_now.muted ? ui::kFaint : ui::kText, 15);
+    if (!has_battery) return;
     RECT br{x0 + 2 * cw, r.top, x0 + 3 * cw, r.bottom};
     const int mid = r.top + (r.bottom - r.top) * 58 / 100;
     draw_battery_icon(c, {br.left, br.top + px(3), br.right, mid}, g_now.battery, g_now.charging, g_now.battery_saver, bg);
@@ -1375,6 +1379,7 @@ void draw_vertical(Canvas &c, const RECT &r, bool hover) {
     y += px(24);
     c.symbol(volume_glyph(g_now.volume, g_now.muted), {r.left, y, r.right, y + px(24)},
              g_now.muted ? ui::kFaint : ui::kText, 14);
+    if (g_now.battery < 0) return;
     y += px(24);
     draw_battery_icon(c, {r.left, y, r.right, y + px(24)}, g_now.battery, g_now.charging, g_now.battery_saver, bg);
 }
@@ -1388,14 +1393,16 @@ void draw(Canvas &c, const RECT &r, bool hover, Room room) {
     const auto battery = [&] {
         draw_battery_icon(c, {x, r.top, x + px(24), r.bottom}, g_now.battery, g_now.charging, g_now.battery_saver, bg);
     };
-    if (room == Room::Little) return battery();
+    if (room == Room::Little && g_now.battery >= 0) return battery();
     draw_net_icon(c, {x, r.top, x + px(24), r.bottom}, g_now.net, g_now.net_bars, 15);
+    if (room == Room::Little) return;
     x += px(25);
 
     c.symbol(volume_glyph(g_now.volume, g_now.muted), {x, r.top, x + px(24), r.bottom},
              g_now.muted ? ui::kFaint : ui::kText, 15);
     x += px(25);
 
+    if (g_now.battery < 0) return;  // a computer without one, as in Windows
     battery();
     if (room != Room::Much) return;
     x += px(26);
