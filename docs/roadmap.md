@@ -425,6 +425,8 @@ Found while 0.6.5 was made:
 - TongdaXin with a Chinese Windows drew its texts in the wrong characters ([#1588](https://github.com/everettjf/PocketNT/issues/1588), [#1599](https://github.com/everettjf/PocketNT/issues/1599)): Western fonts are read in the system's code page now. To be seen in the program itself, whose
   installer also leaves no shortcut on the desktop.
 - Sound and video codecs of Windows were not listed, as `win.ini` and `system.ini` were not led to the registry: Feeding Frenzy had no music. Repaired, to be heard in the game.
+- Programs that record the screen in the older way, DXGI desktop duplication, got nothing. Repaired, and tried with OBS Studio. What a window gives to the display directly, such as a game, was also missing in recordings.
+- What a mapped file may be used for is decided when it is mapped, as on Windows, but not yet when a part of it is brought to the memory: a program that asks for more than it may gets it, or another error than on Windows. This is at the core, and comes by itself.
 - A write of no bytes could fail ([#1595](https://github.com/everettjf/PocketNT/issues/1595)): repaired; whether VS Code's Settings Sync works with it is not known yet.
 - QQ's video calls stay black on both sides, though the camera runs and gives pictures ([#980](https://github.com/everettjf/PocketNT/issues/980)).
 - *Open with > Always* keeps the picture that a type of file had, also where it had none, so documents of WPS look like unknown files ([#1599](https://github.com/everettjf/PocketNT/issues/1599)).
