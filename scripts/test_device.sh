@@ -164,6 +164,7 @@ if command -v zig >/dev/null; then
     guest appendwriters
     guest nobytes
     guest mapaccess
+    guest inimapping -lmsacm32 -ladvapi32
     guest assemblies tests/guest/src/assemblies.rc
     guest regfree -lole32 -loleaut32 -luuid tests/guest/src/regfree.rc
     guest winrtclasses
