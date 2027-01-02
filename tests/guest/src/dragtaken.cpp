@@ -30,7 +30,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 
 int main() {
     WNDCLASSW c{};
-    c.lpfnWndProc = proc, c.lpszClassName = L"dragtaken", c.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    c.lpfnWndProc = proc, c.lpszClassName = L"dragtaken", c.hCursor = LoadCursorW(nullptr, reinterpret_cast<const wchar_t*>(32512));
     RegisterClassW(&c);
     HWND w = CreateWindowExW(WS_EX_TOPMOST, L"dragtaken", L"dragtaken", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300, nullptr, nullptr, nullptr, nullptr);
     SetForegroundWindow(w);
