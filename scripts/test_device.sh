@@ -261,6 +261,7 @@ if command -v zig >/dev/null; then
     guest beside
     guest addresses
     guest pieces
+    guest regioncompose -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32
     guest unanswered -lrpcrt4
     guest pointers -luser32
     guest pointermove -luser32
