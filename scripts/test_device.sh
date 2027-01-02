@@ -131,6 +131,7 @@ if command -v zig >/dev/null; then
     guest messagepos -luser32
     guest layoutsync -luser32
     guest doublebyte -luser32
+    guest fontpage -lgdi32
     guest automation -lole32 -loleaut32 -luser32
     guest ansilengths -luser32
     guest msgwait -luser32
@@ -404,6 +405,7 @@ for n in "${names[@]}"; do
             adb shell "cd $PNT_DIR/rootfs/t && rm -rf vkdriver && mkdir vkdriver && ln -s /system/lib64/libvulkan.so vkdriver/" </dev/null
         fi
         args=
+        [ "$n" = fontpage ] && args="--acp 936"  # as where Windows is Chinese
         if [ "$n" = cards ]; then  # a card is a folder of the host; the test takes it out and puts it in again through Z:
             args="--drive F=$PNT_DIR/card=Card --card G=$PNT_DIR/cardG"
             adb shell "rm -rf $PNT_DIR/card $PNT_DIR/card.out $PNT_DIR/cardG $PNT_DIR/stick $PNT_DIR/stick.out && mkdir $PNT_DIR/card $PNT_DIR/cardG $PNT_DIR/stick && ln -s ../stick $PNT_DIR/cardG/at.new && echo Stick >$PNT_DIR/cardG/label.new && echo $PNT_DIR >$PNT_DIR/rootfs/t/cards.txt" </dev/null

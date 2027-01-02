@@ -10,6 +10,7 @@
 #include "../boot.hpp"
 #include "../fs.hpp"
 #include "../log.hpp"
+#include "../nls.hpp"
 #include "../syscall.hpp"
 #include "../vm.hpp"
 #include "draw.hpp"
@@ -236,7 +237,10 @@ NTSYS(NtGdiGetTextCharsetInfo) {
 NTSYS(NtGdiGetCharSet) {
     auto f = font_of(c);
     u8 cs = f ? charset_of(*f) : 0;
-    return (u32(cs) << 16) | codepage_of(cs);
+    // Where Windows is Chinese, Japanese or Korean, text in a Western font is in the language's code page too (Windows calls it font
+    // association): programs there ask for Arial or Tahoma with the character set 0 and draw Chinese with it.
+    const bool associated = (cs == 0 || cs == 255) && cp_double_byte(g_config.acp);
+    return (u32(cs) << 16) | (associated ? g_config.acp : codepage_of(cs));
 }
 
 // NtGdiGetRealizationInfo(hdc, FONT_REALIZATION_INFO*): {size, flags, cache number, instance, files,
