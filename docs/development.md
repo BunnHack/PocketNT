@@ -305,6 +305,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `sidebuttons` | The two buttons at the side of a mouse: messages, a hook, keys, and the commands back and forward |
 | `newapc` | APCs for a thread that has just been made run before its own routine |
 | `routines` | The routine of `ReadFileEx` and `WriteFileEx` gets the request it is for, from a file and from a pipe, whether that is done at once or later |
+| `closedport` | Closing a completion port ends the waits of all threads at it, but not while there is another handle to it |
 | `killed` | Threads are terminated while their code is being translated, and new code still runs |
 | `crashlog` | Programs end by mistake in eight ways, and the kernel writes down which one, what it was and where |
 | `dying` | Handles are taken out of programs that are just ending, and the session goes on |
