@@ -445,6 +445,10 @@ Found while 0.6.5 was made:
   to each other (`nesting`), what a busy thread is told of a change of settings (`messages`), pictures of 32 bits (`pictures`), and the length of a combo box's chosen item (`ansilengths`).
 - **`start /machine amd64`** does nothing for .NET programs for any processor: they run as ARM64 programs and cannot load their x64 libraries, as RTCV with SlimDX ([#1046](https://github.com/everettjf/PocketNT/issues/1046)). `boot()` looks at
   the wanted processor only for programs that are for ARM64. Early in the version, with a test that is compared with a real Windows, for x86, too.
+- **.NET programs for any processor** run as x64 programs on Windows for ARM64, unless their manifest names ARM64. Here they run as ARM64 ones, which is faster, but cannot load x64 libraries
+  ([#1046](https://github.com/everettjf/PocketNT/issues/1046)). A change of its own, measured for speed and tried with the set of programs.
+- Three games that are white in full screen on an Adreno 825 ([#1610](https://github.com/everettjf/PocketNT/issues/1610)): shaders of Resident Evil Village that name a resource they did not declare, a handler for exceptions in DmC that is not
+  reached, and Gears of War after it changes the resolution. Raft draws its 3D objects plain white on an Adreno 830 ([#1603](https://github.com/everettjf/PocketNT/issues/1603)).
 - Films in MPEG-1 of older games and visual novels: [#1476](https://github.com/everettjf/PocketNT/pull/1476), after it has shown that it decodes.
 - An installer says that its own file is damaged, though its hash is right ([#1362](https://github.com/everettjf/PocketNT/issues/1362)); Eurofly, from its maker's site, ends at *Training* ([#1370](https://github.com/everettjf/PocketNT/issues/1370)).
 - KuGou Music 20 starts all its processes and then does not answer ([#1465](https://github.com/everettjf/PocketNT/issues/1465)); Huorong's store and Winhance stay white ([#1301](https://github.com/everettjf/PocketNT/issues/1301)).
@@ -488,7 +492,7 @@ One program after the other, those first that several people reported, ARM64 ver
 - **Tools of developers**: Go ([#880](https://github.com/everettjf/PocketNT/issues/880)), Android Studio ([#958](https://github.com/everettjf/PocketNT/issues/958), [#1372](https://github.com/everettjf/PocketNT/issues/1372)), Java ([#427](https://github.com/everettjf/PocketNT/issues/427)).
 - **Chromium, Kodi** and others that end ([#1364](https://github.com/everettjf/PocketNT/issues/1364), [#1367](https://github.com/everettjf/PocketNT/issues/1367), [#1370](https://github.com/everettjf/PocketNT/issues/1370)).
 - **Programs with OpenVINO inside**, such as Topaz Video AI ([#1413](https://github.com/everettjf/PocketNT/issues/1413)).
-- **Edge's** sign-in and updates ([#681](https://github.com/everettjf/PocketNT/issues/681), [#992](https://github.com/everettjf/PocketNT/issues/992)), and the uninstaller of Office 2007 ([#1206](https://github.com/everettjf/PocketNT/issues/1206)).
+- **Edge's** sign-in and updates ([#1609](https://github.com/everettjf/PocketNT/issues/1609), [#681](https://github.com/everettjf/PocketNT/issues/681), [#992](https://github.com/everettjf/PocketNT/issues/992)), and the uninstaller of Office 2007 ([#1206](https://github.com/everettjf/PocketNT/issues/1206)).
 - Vocaloid 4 stands still at its first picture ([#1529](https://github.com/everettjf/PocketNT/issues/1529)).
 - **Slow tablets**: less memory and work for the desktop ([#409](https://github.com/everettjf/PocketNT/issues/409), [#1065](https://github.com/everettjf/PocketNT/issues/1065), [#1207](https://github.com/everettjf/PocketNT/issues/1207)).
 
