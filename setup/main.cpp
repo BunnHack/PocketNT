@@ -50,7 +50,7 @@ const char* const kParts[] = {
     // Windows' own files are signed by lists of them, and here is where to look one up.
     "Windows/System32/CatRoot", "Windows/System32/catroot2",
     // The rest of Windows that is not in its directory, above all OLE DB and ADO, by which programs reach their data.
-    "Program Files/Common Files",
+    "Program Files/Common Files", "ProgramData/Microsoft/User Account Pictures",
     // The registry and the Start menu.
     "Windows/System32/config/SYSTEM", "Windows/System32/config/SOFTWARE", "Windows/System32/config/DEFAULT",
     "Windows/System32/config/SAM", "Windows/System32/config/SECURITY",
